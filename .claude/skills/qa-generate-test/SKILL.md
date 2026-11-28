@@ -1,6 +1,6 @@
 ---
 name: qa-generate-test
-description: Generate Playwright + TypeScript tests for one feature of the SecureBank e2e suite from the test strategy and scenarios, placing each spec in e2e/tests/features/<area>/ and each locator or action in its page class. Then run the tests, review failures, fix them, and repeat until green or a stop condition is reached. Use after qa-strategy, or when asked to generate, run and fix automated tests for a feature.
+description: Generate Playwright + TypeScript tests for one feature of the SecureBank e2e suite from the test strategy and scenarios, placing each spec in e2e/tests/features/<area>/ and each locator or action in its page class. Then run the tests, review failures, fix them, and repeat until green or a stop condition is reached. When all tests pass, commit the changes on a branch and open a pull request. For a Jira ticket key, reads the ticket's strategy and scenarios (doc/jira-<KEY>-*.md) instead of the SecureBank ones. Use after qa-strategy, or when asked to generate, run and fix automated tests for a feature or a Jira ticket.
 ---
 
 # qa-generate-test
@@ -9,18 +9,18 @@ Turn the approved scenarios into working Playwright tests, run them, and repair 
 
 ## Inputs (read before writing any code)
 
-Read these in full, in this order:
+Read these in full, in this order. The source is either the SecureBank app (the default) or a Jira ticket, given as a key such as `SB-123`.
 
-1. `doc/securebank-test-strategy.md`: the suite and decision for each scenario.
-2. `doc/securebank-test-scenarios.md`: the scenario IDs, tags, priorities, status and expected results for the feature.
-3. `doc/securebank-exploration.md`: only the parts that describe the feature's pages, data and observed messages.
+1. The strategy: `doc/securebank-test-strategy.md`, or for a Jira ticket `doc/jira-<key>-test-strategy.md`. It holds the suite and decision for each scenario.
+2. The scenarios: `doc/securebank-test-scenarios.md`, or for a Jira ticket `doc/jira-<key>-test-scenarios.md`. These hold the scenario IDs, tags, priorities, status and expected results for the feature.
+3. `doc/securebank-exploration.md`: only the parts that describe the feature's pages, data and observed messages. A Jira source has no exploration report. Use `doc/jira-<key>-context.md` instead, for the ticket's acceptance criteria and quoted messages.
 4. Framework standards: `e2e/README.md` (layers, conventions, tags, selectors, adding a test), `CLAUDE.md` (architecture and facts that affect test code), and `e2e/playwright.config.ts` (projects and `testMatch`).
 5. Existing framework code to reuse: `e2e/fixtures/index.ts`, `e2e/pages/` (base class, the page for this feature, components), `e2e/testData/`, `e2e/utils/`, `e2e/api/`.
 6. One existing spec as a style reference, for example `e2e/tests/features/login/login.spec.ts`.
 7. The `playwright-best-practices` skill, for coding standards and patterns. If it does not exist, use the standards above and the existing code as the reference, and apply standard Playwright practice (web-first assertions, `getByTestId` and role locators, no fixed waits) where they do not conflict with them.
 
 
-If the strategy or scenarios document is missing, stop and ask for `qa-strategy` or `qa-scenarios` to be run first.
+If the strategy or scenarios document is missing, stop and ask for `qa-strategy` or `qa-scenarios` to be run first. For a Jira key whose scenarios do not exist yet, run `qa-strategy` with the key, which generates them through `qa-jira-ticket` and `qa-scenarios`.
 
 ## Step 1: select scenarios
 
@@ -34,9 +34,24 @@ From the strategy's decision table, take the scenarios for the feature with thes
 | `Isolated env only` | No. Report the ID and skip it. |
 | `Drop` | No |
 
-Also check the scenario status. A `Verify` scenario that the strategy marks `Automate now` must have its expected result confirmed in the exploration report first. If it is not confirmed, skip it and report it.
+Also check the scenario status. A `Verify` scenario that the strategy marks `Automate now` must have its expected result confirmed first. For the SecureBank source, confirm it in the exploration report. For a Jira source, confirm it only if the ticket quotes the exact expected result in the context report. If it is not confirmed, skip it and report it.
 
 Check for existing coverage before writing: `grep -rn "<ID>" e2e/tests`. Do not generate a test for an ID that already exists.
+
+Jira IDs can collide with SecureBank IDs (both use module prefixes such as `LOGIN-`). If a Jira scenario's ID already exists in `e2e/tests` for a different behavior, do not reuse it and do not overwrite the existing test. Stop and report the collision so the scenario ID can be renamed in its scenarios file.
+
+## Step 1b: Jira status (only for a Jira source)
+
+Before generating code, move the ticket to `Automation In Progress`:
+
+1. Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId`, unless it is already known in this run.
+2. Call `mcp__jira__getTransitionsForJiraIssue` with `issueIdOrKey` set to `<KEY>`. Find the transition whose name or target status is exactly `Automation In Progress`. Match the name exactly; do not guess a close one.
+3. If no transition matches, stop and report the transitions the ticket does offer. Do not move it to a different status.
+4. If the ticket is already in `Automation In Progress`, skip the transition and say so.
+5. Otherwise call `mcp__jira__transitionJiraIssue` with that transition's ID, once. If it fails, report the error and continue with the generation, since the status is not needed to write tests.
+6. Report the final status in the final message.
+
+This is the only Jira write in this skill. Do not post comments. For the SecureBank source, skip this step entirely.
 
 ## Step 2: generate the code
 
@@ -127,6 +142,29 @@ Finish with:
 
 Report what the run showed. If tests were not run, say so.
 
+## Step 8: commit and open a pull request (only when all tests pass)
+
+Run this step only when the first stop condition in Step 6 holds: every generated test passes, or is a `@defect-check` test that passes through `test.fail`, and typecheck and lint are clean. If any test is still failing, or the loop stopped on a different condition, do not commit or open a PR. Say so in the report instead.
+
+1. **Scope the change.** Run `git status --short` from the repository root. Stage only the files this run created or changed: the feature's spec, its page class and components, the `testData/`, `utils/` or `api/` files it touched, and any scenario status update. Do not stage changes that were already in the working tree before this run (for example `.mcp.json` or other skill files). If you cannot tell whether a file belongs to this run, leave it unstaged and list it in the report.
+2. **Branch.** If the current branch is `main`, create one named `test/<area>-automation` (for example `test/login-automation`), or `test/jira-<key>-automation` for a Jira source. If the branch is already a feature branch, use it. Never commit to `main`.
+3. **Commit.** Use the subject `test(e2e): automate <area> scenarios` and a body that lists the scenario IDs. End the message with this line:
+   `Generated by the qa-generate-test skill.`
+4. **Push.** Run `git push -u origin <branch>`. If the push fails, report the error and stop. Never force-push.
+5. **Open the PR.** Run `gh pr create --base main --head <branch>` with the title `test(e2e): <area> automation (<IDs or KEY>)`. If `.github/PULL_REQUEST_TEMPLATE.md` or a `.github/PULL_REQUEST_TEMPLATE/` folder exists, structure the body from it. Otherwise use these sections:
+   - **Scenarios automated:** IDs, tags and the spec file path.
+   - **Skipped:** each skipped ID with its reason (decision or status).
+   - **Run result:** passed, failed and `test.fail` counts, copied from the actual run output.
+   - **Fixes in the loop:** each fix and why it was made.
+   - **Defect candidates:** the `@defect-check` IDs, if any.
+
+   End the body with this line:
+   `Generated by the qa-generate-test skill.`
+
+   Pass the body with a heredoc. If `gh` is not authenticated, use the GitHub MCP `create_pull_request` tool with the same content.
+6. **Stop after the PR.** Do not merge it or close it.
+7. **Final message.** Report the PR URL, the branch name, and the list of committed files. Also list any files left unstaged.
+
 ## Rules
 
 - Scenario expected results come from the scenarios document. Do not invent expectations.
@@ -134,4 +172,5 @@ Report what the run showed. If tests were not run, say so.
 - Locators belong in page classes, data in `testData/`, assertions in tests.
 - Prefer the API layer when the strategy says the same check can run there.
 - Do not edit `doc/` files as part of a generate-and-fix loop, except to update a scenario's status to `Defect candidate` when a defect is confirmed.
-- Do not commit. The user reviews the changes first.
+- Jira writes are limited to the one status change in Step 1b, and only for a Jira source. Do not post comments; posting the scenario comment belongs to `qa-scenarios`.
+- Commit and push only in Step 8, and only when every test is green. Never commit to `main`, never force-push, and never merge the pull request. Stopped or failing runs leave the changes uncommitted for the user to review.

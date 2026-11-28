@@ -1,6 +1,6 @@
 ---
 name: qa-strategy
-description: Review a test scenarios document (doc/<project>-test-scenarios.md) and decide which scenarios belong at which level of the test pyramid (API or UI), tag each as smoke, sanity or feature, and estimate automation and run cost, optimizing for maximum coverage, minimum cost and fast feedback. Use after qa-scenarios, before automation.
+description: Review a test scenarios document (doc/<project>-test-scenarios.md, or doc/jira-<KEY>-test-scenarios.md for a Jira ticket) and decide which scenarios belong at which level of the test pyramid (API or UI), tag each as smoke, sanity or feature, and estimate automation and run cost, optimizing for maximum coverage, minimum cost and fast feedback. For a Jira ticket key, generates the scenarios first through qa-jira-ticket and qa-scenarios. Use after qa-scenarios, before automation, or when asked for a test strategy for a Jira ticket.
 ---
 
 # qa-strategy
@@ -11,12 +11,26 @@ Decide what to automate, at which layer, in which suite, and at what cost. The g
 
 - Scenarios: `doc/<project>-test-scenarios.md`. Read all of it. Every scenario ID, tag, priority and status matters.
 - The exploration report (`doc/<project>-exploration.md`) only when a scenario's expected result needs context.
+- Or a Jira ticket key (for example `SB-123`). See "Jira ticket input" below.
 
-If the scenarios document is missing, stop and ask for `qa-scenarios` to be run first.
+If a scenarios document is missing for an app, stop and ask for `qa-scenarios` to be run first.
+
+## Jira ticket input
+
+When the user gives a Jira ticket key:
+
+1. If `doc/jira-<key>-test-scenarios.md` exists, use it. Do not regenerate it unless the user asks.
+2. If it does not exist:
+   a. Run `qa-jira-ticket` for the key. This writes `doc/jira-<key>-context.md`.
+   b. Run `qa-scenarios` on that context file. This writes `doc/jira-<key>-test-scenarios.md`, posts the scenario titles as a Jira comment, and moves the ticket to `TC Creation In Progress`. Those Jira steps are part of `qa-scenarios`; do not repeat them here.
+3. Then apply this skill to `doc/jira-<key>-test-scenarios.md`.
+
+A Jira source has no exploration report, so nothing is `Ready` unless the ticket quotes the exact expected result. Most scenarios will be `Verify`, and the rules below send them to `Explore first`. Say this in the strategy's "Actions before automation" section.
 
 ## Output
 
-`doc/<project>-test-strategy.md`, where `<project>` matches the scenarios document.
+- From an app: `doc/<project>-test-strategy.md`, where `<project>` matches the scenarios document.
+- From a Jira ticket: `doc/jira-<key>-test-strategy.md`, using the same key as the scenarios document.
 
 ## Pyramid layers
 

@@ -1,6 +1,6 @@
 ---
 name: qa-scenarios
-description: Turn a qa-explore exploration report (doc/<project>-exploration.md) into a structured set of test scenarios covering positive, negative, edge, API and security cases, with legend tags in every title. Use after qa-explore, or when asked to write test scenarios for an app that has an exploration report.
+description: Turn a qa-explore exploration report (doc/<project>-exploration.md) or a qa-jira-ticket context report (doc/jira-<KEY>-context.md) into a structured set of test scenarios covering positive, negative, edge, API and security cases, with legend tags in every title. Writes the scenarios to a markdown file and can post the scenario titles to the Jira ticket. Use after qa-explore or qa-jira-ticket, or when asked to write test scenarios for an app or a Jira ticket.
 ---
 
 # qa-scenarios
@@ -9,12 +9,38 @@ Write test scenarios the way a Senior Test Engineer would: traceable to observed
 
 ## Inputs
 
-- Exploration report: `doc/<project>-exploration.md`. Read it fully before writing anything.
-- If the report is missing, stop and ask for `qa-explore` to be run first.
+Use one of these two sources. Read it fully before writing anything.
+
+- **Exploration report:** `doc/<project>-exploration.md`. If it is missing, stop and ask for `qa-explore` to be run first.
+- **Jira context report:** `doc/jira-<KEY>-context.md`, produced by `qa-jira-ticket`. If it is missing and a Jira key was given, run `qa-jira-ticket` first. Acceptance criteria, business rules, comments and linked Confluence content are the basis. Use the ticket's own values. Nothing in a Jira report counts as observed, so every expected result from it is `Verify` unless the ticket quotes the exact message or value, in which case the scenario cites the ticket line and is `Ready`.
 
 ## Output
 
-`doc/<project>-test-scenarios.md`, where `<project>` matches the exploration report's name.
+- From an exploration report: `doc/<project>-test-scenarios.md`, where `<project>` matches the exploration report's name.
+- From a Jira context report: `doc/jira-<key>-test-scenarios.md`, using the same key as the context file.
+
+Always write the scenarios to this markdown file, even when they are also shown in chat. The file is the reviewable record.
+
+## Jira updates (only for a Jira source): comment, then status
+
+After the markdown file is written, post the scenario titles to the source ticket as one Jira comment:
+
+1. Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId`, unless it is already known in this run.
+2. Build the comment body from the scenario IDs and titles only. One line per scenario, grouped by module heading. Format each line as `<ID> <Title>`, for example `LOGIN-001 [POS] Sign in with ...`.
+   - Do not include priorities, statuses, expected results, preconditions, or any other column.
+   - Put a first line such as `Test scenario titles generated from the <KEY> ticket. Full list: doc/jira-<key>-test-scenarios.md`.
+3. Call `mcp__jira__addCommentToJiraIssue` with `issueIdOrKey` set to `<KEY>` and `contentFormat` set to `markdown`. Post once. If the call fails, report the error and do not retry in a loop.
+4. Report the comment ID, or the error, in the final message.
+
+After the comment is posted, move the ticket to the status `TC Creation In Progress`:
+
+1. Call `mcp__jira__getTransitionsForJiraIssue` with `issueIdOrKey` set to `<KEY>`. Find the transition whose name or target status is exactly `TC Creation In Progress`. Match the name exactly; do not guess a close one.
+2. If no transition matches, stop and report the transitions the ticket does offer. Do not move it to a different status.
+3. If the ticket is already in `TC Creation In Progress`, skip the transition and say so.
+4. Otherwise call `mcp__jira__transitionJiraIssue` with that transition's ID, once. If it fails, report the error and do not retry in a loop.
+5. Report the final status in the final message.
+
+These two Jira writes (the comment and the transition) are the only places this skill writes to Jira. The user asked for both, so run them without asking again.
 
 ## Legend (required in every scenario title)
 
@@ -46,7 +72,7 @@ Status legend (in the Status column):
 
 ## Procedure
 
-1. **Read the whole exploration report.** Build a list of pages, fields, actions, validations, data values, observations, and unverified items.
+1. **Read the whole source report** (exploration or Jira context). Build a list of pages, fields, actions, validations, data values, observations, and unverified items. For a Jira source, the list is the acceptance criteria, business rules, roles, messages, and open questions.
 2. **Map each module** (Login, Roles, Dashboard, Accounts, Transfer, Send Money, Bill Pay, Transactions, Apply for a Loan, Notifications, Profile, Session, API, Security). Use one ID prefix per module, for example `LOGIN-001`.
 3. **Derive scenarios per module** across all five tag types. Do not stop at happy paths. For each field, ask: what is the empty value, the boundary, the invalid format, and the exploit payload?
 4. **Anchor expected results to the report.**
