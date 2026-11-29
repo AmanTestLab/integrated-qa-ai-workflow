@@ -85,6 +85,21 @@ jobs:
             echo "No spec files changed."
           fi
 
+      # Allure 3 report built from allure-results/ (allurerc.mjs). Download the artifact and run
+      # `npx allure open allure-report` from e2e/ to view it.
+      - name: Generate Allure report
+        if: ${{ !cancelled() }}
+        run: npx allure generate allure-results --clean
+
+      - name: Upload Allure report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ github.run_id }}
+          path: e2e/allure-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload HTML report
         if: always()
         uses: actions/upload-artifact@v4

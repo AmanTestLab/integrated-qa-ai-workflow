@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules/**', 'playwright-report/**', 'test-results/**', '.auth/**', 'scripts/**'],
+    ignores: ['node_modules/**', 'playwright-report/**', 'test-results/**', '.auth/**', 'scripts/**', 'allure-results/**', 'allure-report/**', 'allure-history/**'],
   },
   ...tseslint.configs.recommended,
   {
