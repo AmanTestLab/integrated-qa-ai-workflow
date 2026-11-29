@@ -14,7 +14,23 @@ npm test                # everything
 npm run report          # open the HTML report
 ```
 
-Requirements: Node 20 or newer (CI uses 22).
+Requirements: Node 22.18 or newer (the Allure 3 CLI needs it; CI uses 22).
+
+## Allure 3 report
+
+Every run also writes raw results to `allure-results/` (the `allure-playwright` reporter in
+`playwright.config.ts`). The report settings are in `allurerc.mjs`.
+
+```bash
+npm run test:allure       # run everything, then build allure-report/
+npm run allure:generate   # build allure-report/ from the last run's allure-results/
+npm run allure:open       # serve allure-report/ and open it in the browser
+npx allure open allure-report --port 5252   # serve on a fixed port: http://localhost:5252
+```
+
+Run history (trends, flaky and new tests) is kept in `allure-history/` across local runs.
+The reporter adds to `allure-results/` on every run. `npm run test:allure` clears it first; after a
+plain `npm test`, delete it before the run if you do not want older results merged in.
 
 ## Layers
 
@@ -82,7 +98,8 @@ The defaults are the public test accounts printed on the SecureBank login page.
 - pushes to `main` run `@sanity`
 - nightly runs and manual runs cover everything (manual runs can choose the suite)
 
-Reports are uploaded as artifacts: the HTML report and a JUnit file.
+Reports are uploaded as artifacts: the HTML report, the Allure report (`allure-report-<run id>`)
+and a JUnit file. To view the Allure artifact, unzip it and run `npx allure open <folder>` from `e2e/`.
 
 ## Troubleshooting
 

@@ -55,7 +55,7 @@ Approval stops: a human approves the scenarios, the strategy, the verification s
 
 ## Commands
 
-Run these from `e2e/` (Node 20 or newer; CI uses 22):
+Run these from `e2e/` (Node 22.18 or newer, required by the Allure 3 CLI; CI uses 22):
 
 - `npm ci`, then `npx playwright install chromium`: one-time setup. Settings come from environment variables or `e2e/.env` (copy `.env.example`): `BASE_URL`, `E2E_ENV`, `STANDARD_USERNAME`, `STANDARD_PASSWORD`. The defaults point to the public demo and its published test account.
 - `npm test`: run everything.
@@ -68,6 +68,7 @@ Run these from `e2e/` (Node 20 or newer; CI uses 22):
 - `npx playwright show-trace <trace.zip>`: open a failure's trace from `test-results/`.
 - `npm run typecheck`, `npm run lint`: static checks.
 - `npm run report`: open the last HTML report.
+- `npm run test:allure`: run everything and build the Allure 3 report in `allure-report/`. `npm run allure:generate` builds it from the last run, `npm run allure:open` serves it. Settings are in `allurerc.mjs`.
 - `npm run capture`: a one-off probe that finds selectors and observed values. It is not part of the suite.
 
 Run the coverage gap check from the repository root:

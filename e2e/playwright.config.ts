@@ -22,6 +22,16 @@ export default defineConfig({
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
+    // Raw results for the Allure 3 report (allurerc.mjs). Build it with `npm run allure:generate`.
+    [
+      'allure-playwright',
+      {
+        resultsDir: 'allure-results',
+        detail: true,
+        suiteTitle: true,
+        environmentInfo: { environment: env.name, baseUrl: env.baseUrl, node: process.version },
+      },
+    ],
   ],
   use: {
     baseURL: env.baseUrl,

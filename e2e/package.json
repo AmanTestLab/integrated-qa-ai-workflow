@@ -12,12 +12,18 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "report": "playwright show-report",
-    "capture": "node scripts/capture/capture-ui.mjs"
+    "capture": "node scripts/capture/capture-ui.mjs",
+    "allure:generate": "allure generate allure-results --clean",
+    "allure:open": "allure open allure-report",
+    "allure:serve": "allure generate allure-results --clean --open",
+    "test:allure": "rm -rf allure-results && playwright test; allure generate allure-results --clean"
   },
   "license": "MIT",
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.6",
+    "allure": "^3.33.0",
+    "allure-playwright": "^3.15.0",
     "dotenv": "^18.0.10",
     "eslint": "^9.39.5",
     "typescript": "^5.9.3",

@@ -8,3 +8,6 @@ test-results-changed/
 
 # Claude Code local settings
 .claude/settings.local.json
+allure-results/
+allure-report/
+allure-history/
