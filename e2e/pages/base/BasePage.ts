@@ -19,4 +19,9 @@ export abstract class BasePage {
   text(value: string | RegExp): Locator {
     return this.page.getByText(value);
   }
+
+  // Whole-text match, for short labels that also appear inside longer sentences.
+  exactText(value: string): Locator {
+    return this.page.getByText(value, { exact: true });
+  }
 }
