@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Purpose
 
@@ -18,7 +18,7 @@ A Jira ticket key (for example `SB-123`) can replace exploration as the test bas
 - `doc/`: stage outputs. Files are named by source (see Naming).
 - `e2e/`: the Playwright + TypeScript package, with its own `package.json`, config and README.
 - `.github/workflows/`: `e2e.yml` (test runs) and `qa-heal.yml` (automated repair).
-- `.mcp.json`: MCP servers (Playwright, Atlassian Jira, GitHub).
+- `.mcp.json`: MCP servers `playwright`, `playwright-test`, `jira` (Atlassian) and `github`.
 
 ## Workflow stages and skills
 
@@ -50,19 +50,22 @@ Approval stops: a human approves the scenarios, the strategy, the verification s
 - The `seed` project runs one setup-only test with no scenario ID or assertion. It is excluded from code review and coverage.
 - Use Claude in Chrome only when the user asks for it. It runs in the user's own browser with their sign-ins.
 - The `browser-use` plugin is turned off in `.claude/settings.json`. Do not turn it back on for this workflow.
-- Start each check from the seed state: clear `localStorage` and `sessionStorage`, then sign in with a published test user.
+- Start each check from the seed state: on `playwright-test`, call `planner_setup_page` with project `seed` and seed file `seed/seed.spec.ts`. On the fallback server, or for a role other than `standard_user`, clear `localStorage` and `sessionStorage`, then sign in with a published test user.
 - CI has no MCP browser. Skills that use it skip the live step there and rely on traces and `error-context.md`.
 
 ## Commands
 
-Run these from `e2e/`:
+Run these from `e2e/` (Node 20 or newer; CI uses 22):
 
-- `npm ci`, then `npx playwright install chromium`: one-time setup.
+- `npm ci`, then `npx playwright install chromium`: one-time setup. Settings come from environment variables or `e2e/.env` (copy `.env.example`): `BASE_URL`, `E2E_ENV`, `STANDARD_USERNAME`, `STANDARD_PASSWORD`. The defaults point to the public demo and its published test account.
 - `npm test`: run everything.
 - `npm run test:smoke`, `npm run test:sanity`, `npm run test:feature`: one suite by tag (`@smoke`, `@sanity`, `@feature`).
 - `npm run test:api`: the API project only.
 - `npx playwright test --grep "LOGIN-001"`: one scenario by ID.
+- `npx playwright test --grep @SB-123`: one Jira ticket's tests.
 - `npx playwright test tests/features/<area>/`: one feature folder.
+- `npx playwright test --project=setup`: run only the sign-in setup. Use it when every UI test fails before starting (missing session file or failed sign-in).
+- `npx playwright show-trace <trace.zip>`: open a failure's trace from `test-results/`.
 - `npm run typecheck`, `npm run lint`: static checks.
 - `npm run report`: open the last HTML report.
 - `npm run capture`: a one-off probe that finds selectors and observed values. It is not part of the suite.
@@ -75,7 +78,18 @@ python3 .claude/skills/qa-coverage-gap/scripts/coverage_gap.py --project secureb
 
 ## Architecture (e2e/)
 
-- `auth/`: a setup project signs in once and saves a session file. `roles.ts` holds the test roles.
+How a run works (`playwright.config.ts`):
+
+- Projects: `setup` (`auth/auth.setup.ts`) signs in once and saves `e2e/.auth/standard.json`. `ui` (specs under `tests/features/` except `api/`) and `seed` depend on it and start from that session. `api` (`tests/features/api/`) has no browser session and uses the site origin as its base URL.
+- Tests run one at a time (`workers: 1`, `fullyParallel: false`): the demo's state lives in each browser context, and the reporters expect a stable order.
+- CI retries once and forbids `test.only`. Traces, screenshots and video are kept only on failure.
+- Reporters: list, HTML (`playwright-report/`) and JUnit (`test-results/junit.xml`). `qa-heal` and the coverage gap script read these outputs.
+- `env/config.ts` is the only reader of `process.env`. It adds a trailing slash to the base URL, so page routes are relative (`'dashboard'`, not `'/dashboard'`).
+- Dependencies point downward: tests use fixtures, fixtures use pages and APIs, pages use utils and test data.
+
+Folders:
+
+- `auth/`: the sign-in setup. `roles.ts` names the session files and exports `EMPTY_STORAGE_STATE` for tests that must start signed out.
 - `fixtures/`: `test` is extended with page objects and API clients. Specs import `test` and `expect` from here, never from `@playwright/test`.
 - `pages/`: one class per page, with locators and actions only. Shared pieces are in `pages/components/`.
 - `api/`: `ApiClient.ts`, `SessionApi.ts` (the only server endpoint) and `BankStateApi.ts` (reads the bank data held in `localStorage`, key `bank-app-v4`).
@@ -93,12 +107,12 @@ python3 .claude/skills/qa-coverage-gap/scripts/coverage_gap.py --project secureb
 ## Test conventions
 
 - Titles use the form `<ID> [<TAG>] <scenario title>`, for example `LOGIN-001 [POS] Sign in with standard_user lands on the dashboard`.
-- Each test has exactly one suite tag (`@smoke`, `@sanity` or `@feature`), its module tag, and `@security`, `@mutating` or `@defect-check` where they apply.
+- Each test has exactly one suite tag (`@smoke`, `@sanity` or `@feature`), its module tag, and `@api`, `@security`, `@mutating` or `@defect-check` where they apply.
 - Locators belong in page classes. Test data belongs in `testData/`. Assertions belong in the test body, written as web-first assertions.
 - No selectors in specs, no `process.env` in specs, and no `waitForTimeout`. A fixed wait is allowed only with a comment that justifies it.
 - Do not use `alert`, `confirm` or `prompt` dialogs.
 - Use only the test users in `testData/users.ts`. Never use real credentials.
-- A known defect is written with the correct expectation, tagged `@defect-check`, and wrapped in `test.fail(...)`. The test passes while the defect exists.
+- A known defect is written with the correct expectation, tagged `@defect-check`, and wrapped in `test.fail(...)`. The test passes while the defect exists. When a `@defect-check` test fails, the defect is gone: remove `test.fail(...)` and update the scenario's status.
 - Never weaken an assertion, widen a matcher, add a skip or retry, or change an expected result to match what the app does.
 - Jira scenario IDs carry the ticket key, for example `SB-123-LOGIN-001`, and their tests also carry the ticket tag, for example `@SB-123`. Run one ticket's tests with `npx playwright test --grep @SB-123`.
 - Assign the API layer only to operations that make a real request (see the exploration report's Network section). Client-side rules are checked in the UI, reading state through the `bankState` fixture.
