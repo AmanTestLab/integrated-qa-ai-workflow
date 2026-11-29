@@ -14,6 +14,7 @@ A Jira ticket key (for example `SB-123`) can replace exploration as the test bas
 
 - `.claude/skills/`: one skill per workflow stage (see below).
 - `.claude/agents/qa-e2e.md`: the `qa-e2e` agent. It runs the stages in order, or the Jira branch when a ticket key is given.
+- `.claude/agents/playwright-test-planner.md`: the Playwright test planner, customized for Jira requirement analysis. It runs the `qa-app-mapping` skill. The stock Playwright generator and healer agents are not installed (see Browser).
 - `doc/`: stage outputs. Files are named by source (see Naming).
 - `e2e/`: the Playwright + TypeScript package, with its own `package.json`, config and README.
 - `.github/workflows/`: `e2e.yml` (test runs) and `qa-heal.yml` (automated repair).
@@ -23,10 +24,12 @@ A Jira ticket key (for example `SB-123`) can replace exploration as the test bas
 
 | Stage | Skill | Output |
 |---|---|---|
-| Explore the app | `qa-explore` | `doc/securebank-exploration.md`. Markdown only; no JSON site map is produced. |
+| Explore the app | `qa-explore` | `doc/securebank-exploration.md`, with Test IDs, Network, Client storage and Console sections. Markdown only; no JSON site map is produced. |
 | Read a Jira ticket | `qa-jira-ticket` | `doc/jira-<KEY>-context.md` |
+| Map the ticket onto the app | `qa-app-mapping` (`playwright-test-planner` agent) | `doc/jira-<key>-app-mapping.md` |
 | Write scenarios | `qa-scenarios` | `doc/<source>-test-scenarios.md` |
 | Choose a strategy | `qa-strategy` | `doc/<source>-test-strategy.md` |
+| Verify expected results | `qa-verify` | `doc/<source>-verification-YYYY-MM-DD-HHMM.md`, then approved status updates in the scenarios file |
 | Generate and run tests | `qa-generate-test` | Spec in `e2e/tests/features/<area>/`, locators in `e2e/pages/` |
 | Review code | `qa-code-review` | Findings, reported only |
 | Heal failing tests | `qa-heal` | `doc/<source>-heal-YYYY-MM-DD-HHMM.md` |
@@ -34,9 +37,21 @@ A Jira ticket key (for example `SB-123`) can replace exploration as the test bas
 
 Naming: `<source>` is `securebank` for the app, or `jira-<key>` for a ticket, with the key in lowercase in file names.
 
-Approval stops: a human approves the scenarios, the strategy, every defect candidate, every heal pull request, and any Jira gap tickets before they are created. Never confirm a defect automatically.
+Approval stops: a human approves the scenarios, the strategy, the verification status changes, every defect candidate, every heal pull request, and any Jira gap tickets before they are created. Never confirm a defect automatically.
 
-Known limit: `qa-heal` and `qa-coverage-gap` default to SecureBank paths. For a Jira source, pass the Jira scenarios file and the `jira-<key>` project name, as the `qa-e2e` agent does.
+`Verify` scenarios are not automated until `qa-verify` has observed them in the live app. `qa-strategy` marks them `Explore first` and is re-run for the changed IDs after verification.
+
+## Browser
+
+- Two Playwright MCP servers are configured in `.mcp.json`:
+  - `playwright-test` (`npx playwright run-test-mcp-server`, the Playwright test agents' server, from the suite's own Playwright version). It reads `e2e/playwright.config.ts` and opens the app by running the seed test `e2e/seed/seed.spec.ts` in the `seed` project, so it starts from the suite's saved session. It adds `planner_setup_page`, `browser_generate_locator`, `test_list`, `test_run` and `test_debug` (pauses a test at its failing line with the live page open). App mapping, verification, the live locator check in `qa-generate-test`, and live debugging in `qa-heal` prefer it.
+  - `playwright` (`@playwright/mcp`, pinned). It runs an isolated in-memory profile at the suite's viewport (1680x906) and writes screenshots to `.playwright-mcp/` (ignored by git). Exploration of any URL uses it, and the other skills fall back to it when `playwright-test` cannot start from the seed.
+- Of the Playwright test agents, only the planner is used, customized for Jira analysis. The stock generator writes locators into specs and imports `@playwright/test`, and the stock healer edits expected values, widens matchers and adds `test.fixme()`. Both break the rules here, so their tools are used inside `qa-generate-test` and `qa-heal` instead. Do not run `npx playwright init-agents` in this repository: it overwrites `.mcp.json` and the customized planner.
+- The `seed` project runs one setup-only test with no scenario ID or assertion. It is excluded from code review and coverage.
+- Use Claude in Chrome only when the user asks for it. It runs in the user's own browser with their sign-ins.
+- The `browser-use` plugin is turned off in `.claude/settings.json`. Do not turn it back on for this workflow.
+- Start each check from the seed state: clear `localStorage` and `sessionStorage`, then sign in with a published test user.
+- CI has no MCP browser. Skills that use it skip the live step there and rely on traces and `error-context.md`.
 
 ## Commands
 
@@ -67,6 +82,7 @@ python3 .claude/skills/qa-coverage-gap/scripts/coverage_gap.py --project secureb
 - `testData/`, `utils/`, `env/`: seeded values and messages, parsing helpers, and environment settings (`env/config.ts`).
 - `tests/features/<area>/`: specs. Titles carry the scenario ID and legend tag. Tags select suites.
 - `scripts/capture/`: probes used to find selectors and observed values.
+- `seed/seed.spec.ts`: the seed test for the Playwright test agents (project `seed`). It opens the dashboard from the saved session.
 
 ## Facts that affect test code
 
@@ -84,7 +100,9 @@ python3 .claude/skills/qa-coverage-gap/scripts/coverage_gap.py --project secureb
 - Use only the test users in `testData/users.ts`. Never use real credentials.
 - A known defect is written with the correct expectation, tagged `@defect-check`, and wrapped in `test.fail(...)`. The test passes while the defect exists.
 - Never weaken an assertion, widen a matcher, add a skip or retry, or change an expected result to match what the app does.
-- A Jira scenario ID must not collide with a SecureBank ID for a different behavior. Rename the Jira ID in its file.
+- Jira scenario IDs carry the ticket key, for example `SB-123-LOGIN-001`, and their tests also carry the ticket tag, for example `@SB-123`. Run one ticket's tests with `npx playwright test --grep @SB-123`.
+- Assign the API layer only to operations that make a real request (see the exploration report's Network section). Client-side rules are checked in the UI, reading state through the `bankState` fixture.
+- Before a commit, new or healed specs must pass `--repeat-each=3 --retries=0`.
 
 ## Git and pull requests
 
@@ -97,16 +115,17 @@ python3 .claude/skills/qa-coverage-gap/scripts/coverage_gap.py --project secureb
 ## Jira
 
 - Site: `amantestlab16.atlassian.net`. The project for this workflow is `SB` (Secure_Bank). `SAM1` is an example project; do not write to it.
-- The workflow writes to Jira in three places only:
-  - `qa-scenarios`: one comment with the scenario titles, and a move to `TC Creation In Progress`.
-  - `qa-generate-test`: a move to `Automation In Progress`.
+- The workflow writes to Jira in these places only:
+  - `qa-scenarios`, after the scenarios are approved: one comment with the scenario titles, and a move to `TC Creation In Progress`.
+  - `qa-generate-test`: a move to `Automation In Progress` before generating; after the pull request, one comment with its link and a move to `Automation Review` if that transition exists.
   - `qa-coverage-gap`: one labelled Task per module with gaps (`qa-coverage-gap`, `qa-source-<source>`, `qa-module-<module>`), after approval. It comments on an open ticket with the same labels instead of creating a duplicate.
 - The Atlassian MCP connection uses the deprecated v1 endpoint, which is removed on 2027-03-01. Replace the connector with `https://mcp.atlassian.com/v2/mcp`.
 
 ## CI
 
 - `e2e.yml` runs smoke on pull requests, sanity on pushes to `main`, and everything nightly at 03:00 UTC. A manual run lets you choose the suite (default `smoke`).
-- `qa-heal.yml` runs when an E2E run on `main` completes with a failure. It runs `qa-heal`, verifies the result, and opens a draft pull request for a human to review. It never pushes to `main`.
+- On a pull request, `e2e.yml` also runs every spec file the pull request adds or changes, so new `@feature` and `@sanity` tests are run before merge. Their failure evidence goes to `test-results-changed/`.
+- `qa-heal.yml` runs when an E2E run on `main` completes with a failure. It runs `qa-heal`, verifies the result, and opens a draft pull request for a human to review. It never pushes to `main`. It accepts heal reports for SecureBank and Jira sources.
 - `qa-heal.yml` needs the `ANTHROPIC_API_KEY` secret and the `QA_HEAL_ENABLED` variable set to `true`. Leave the variable unset to turn it off.
 
 ## Guardrail

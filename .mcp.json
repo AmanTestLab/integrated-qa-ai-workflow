@@ -5,7 +5,28 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@latest"
+        "@playwright/mcp@0.0.86",
+        "--isolated",
+        "--viewport-size",
+        "1680x906",
+        "--console-level",
+        "warning",
+        "--output-dir",
+        ".playwright-mcp"
+      ],
+      "env": {}
+    },
+    "playwright-test": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "--prefix",
+        "e2e",
+        "playwright",
+        "run-test-mcp-server",
+        "--config",
+        "e2e/playwright.config.ts",
+        "--headless"
       ],
       "env": {}
     },

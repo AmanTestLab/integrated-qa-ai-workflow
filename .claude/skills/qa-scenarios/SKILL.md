@@ -13,6 +13,11 @@ Use one of these two sources. Read it fully before writing anything.
 
 - **Exploration report:** `doc/<project>-exploration.md`. If it is missing, stop and ask for `qa-explore` to be run first.
 - **Jira context report:** `doc/jira-<KEY>-context.md`, produced by `qa-jira-ticket`. If it is missing and a Jira key was given, run `qa-jira-ticket` first. Acceptance criteria, business rules, comments and linked Confluence content are the basis. Use the ticket's own values. Nothing in a Jira report counts as observed, so every expected result from it is `Verify` unless the ticket quotes the exact message or value, in which case the scenario cites the ticket line and is `Ready`.
+- **Jira app mapping:** `doc/jira-<key>-app-mapping.md`, from `qa-app-mapping` (the `playwright-test-planner` agent). Read it with the context report when it exists. Use its pages, controls and observed text for each criterion, and set statuses from it:
+  - `Behaves as required`: the scenario may be `Ready`, quoting the observed text and naming the mapping's AC number.
+  - `Behaves differently`: `Defect candidate`, stating the ticket's requirement and the observed result. The ticket wins.
+  - `Not present` or `Not observable here`: `Verify`.
+  - Each "Question for the product owner" becomes an open question in the scenarios file, next to the scenarios it affects. Do not guess the answer.
 
 ## Output
 
@@ -23,7 +28,9 @@ Always write the scenarios to this markdown file, even when they are also shown 
 
 ## Jira updates (only for a Jira source): comment, then status
 
-After the markdown file is written, post the scenario titles to the source ticket as one Jira comment:
+Run these only after the user approves the scenarios file. Show the file, wait for approval, then post. The approval is the go-ahead, so do not ask a second time. In the `qa-e2e` agent, the scenario approval stop is that approval. If the user asks for changes, revise the file and post only the approved version.
+
+Post the scenario titles to the source ticket as one Jira comment:
 
 1. Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId`, unless it is already known in this run.
 2. Build the comment body from the scenario IDs and titles only. One line per scenario, grouped by module heading. Format each line as `<ID> <Title>`, for example `LOGIN-001 [POS] Sign in with ...`.
@@ -40,7 +47,7 @@ After the comment is posted, move the ticket to the status `TC Creation In Progr
 4. Otherwise call `mcp__jira__transitionJiraIssue` with that transition's ID, once. If it fails, report the error and do not retry in a loop.
 5. Report the final status in the final message.
 
-These two Jira writes (the comment and the transition) are the only places this skill writes to Jira. The user asked for both, so run them without asking again.
+These two Jira writes (the comment and the transition) are the only places this skill writes to Jira.
 
 ## Legend (required in every scenario title)
 
@@ -66,14 +73,16 @@ Status legend (in the Status column):
 
 | Status | Meaning |
 |---|---|
-| `Ready` | Expected result is backed by an observed behavior in the exploration report |
-| `Verify` | Expected result is not yet observed. Confirm during exploration before automating |
-| `Defect candidate` | The exploration report shows a behavior that conflicts with what the app implies |
+| `Ready` | Expected result is backed by an observed behavior (exploration report or a `qa-verify` run), or quoted exactly from the Jira ticket |
+| `Verify` | Expected result is not yet observed. `qa-verify` confirms it before automation |
+| `Defect candidate` | Observed behavior conflicts with what the app implies or the ticket requires |
 
 ## Procedure
 
 1. **Read the whole source report** (exploration or Jira context). Build a list of pages, fields, actions, validations, data values, observations, and unverified items. For a Jira source, the list is the acceptance criteria, business rules, roles, messages, and open questions.
-2. **Map each module** (Login, Roles, Dashboard, Accounts, Transfer, Send Money, Bill Pay, Transactions, Apply for a Loan, Notifications, Profile, Session, API, Security). Use one ID prefix per module, for example `LOGIN-001`.
+2. **Map each module.**
+   - For an exploration report, use the app's modules (Login, Roles, Dashboard, Accounts, Transfer, Send Money, Bill Pay, Transactions, Apply for a Loan, Notifications, Profile, Session, API, Security), with one ID prefix per module, for example `LOGIN-001`.
+   - For a Jira source, use only the modules the ticket touches. Prefix every ID with the ticket key, for example `SB-123-LOGIN-001`. This keeps Jira IDs from colliding with SecureBank IDs or with another ticket's IDs.
 3. **Derive scenarios per module** across all five tag types. Do not stop at happy paths. For each field, ask: what is the empty value, the boundary, the invalid format, and the exploit payload?
 4. **Anchor expected results to the report.**
    - If the report observed the behavior, quote the exact message or value and set Status to `Ready`.
@@ -87,7 +96,7 @@ Status legend (in the Status column):
 ## Security and API rules
 
 - Test security for the app's own behavior: input handling, session handling, authorization, error disclosure, and exposure of sensitive data. Use non-executing payloads and assert the rendered text or the response, not a browser dialog. Do not trigger `alert()`-style dialogs during browser runs.
-- API scenarios must be stated as contracts. If the exploration report does not capture endpoint names or request bodies, say so in the scenario and use the operation name, such as "submit transfer". Do not invent paths or payloads.
+- API scenarios must be stated as contracts, and only for requests the app actually makes. Check the exploration report's Network section. If an operation is client-side only (no request), do not write an `[API]` scenario for it. Write the rule as a UI or state check instead, tagged by what it tests (`[NEG]`, `[EDGE]`, `[SEC]`). If the report has no Network section, write the `[API]` scenario as `Verify` and say the endpoint is unconfirmed. Do not invent paths or payloads.
 - Do not use real credentials. Use only test credentials published by the app or supplied by the user.
 
 ## Document structure
@@ -95,7 +104,7 @@ Status legend (in the Status column):
 ```markdown
 # <Project> - Test Scenarios
 
-- Source: doc/<project>-exploration.md
+- Source: doc/<project>-exploration.md, or doc/jira-<key>-context.md
 - Legend: tag, priority, status
 - Summary counts by tag and priority
 
@@ -112,7 +121,7 @@ Each scenario title begins with its tag, for example `[NEG] Sign in with wrong p
 
 ## Rules
 
-- Every scenario traces to something in the exploration report: a page, field, flow, data value, or observation.
+- Every scenario traces to its source: for an exploration report, a page, field, flow, data value, or observation; for a Jira source, an acceptance criterion, business rule, comment, or linked Confluence page.
 - Write expected results as observable outcomes: a message, a URL, a value, a status code, or a state.
 - No automation code. No selectors. That belongs to the automation stage.
 - Keep it reviewable: a human should be able to scan the IDs, tags, and statuses in under a minute.

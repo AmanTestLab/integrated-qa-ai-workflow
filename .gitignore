@@ -3,6 +3,8 @@ test-results/
 playwright-report/
 blob-report/
 .auth/
+.playwright-mcp/
+test-results-changed/
 
 # Claude Code local settings
 .claude/settings.local.json

@@ -33,6 +33,9 @@ jobs:
       CI: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, so a pull request can diff against its base branch.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -67,6 +70,21 @@ jobs:
             npx playwright test --grep "@$SUITE"
           fi
 
+      # Smoke alone never runs the new @feature or @sanity tests a pull request adds.
+      # Run every spec file the pull request adds or changes, with its own output folder so the
+      # smoke HTML report and JUnit file above are kept.
+      - name: Run changed specs (pull requests)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          git diff --name-only --relative --diff-filter=AM "origin/${GITHUB_BASE_REF}...HEAD" -- tests/ \
+            | grep -E '\.spec\.ts$' > changed-specs.txt || true
+          if [ -s changed-specs.txt ]; then
+            echo "Changed specs:"; cat changed-specs.txt
+            xargs -d '\n' -a changed-specs.txt npx playwright test --reporter=list --output=test-results-changed
+          else
+            echo "No spec files changed."
+          fi
+
       - name: Upload HTML report
         if: always()
         uses: actions/upload-artifact@v4
@@ -92,6 +110,8 @@ jobs:
           name: test-results-${{ github.run_id }}
           path: |
             e2e/test-results/
+            e2e/test-results-changed/
             !e2e/test-results/**/*.webm
+            !e2e/test-results-changed/**/*.webm
           if-no-files-found: ignore
           retention-days: 14
