@@ -16,7 +16,7 @@ Read these first. They define the standard:
 3. `e2e/playwright.config.ts`: projects, `testMatch`, retries, workers.
 4. `e2e/eslint.config.mjs` and `e2e/tsconfig.json`: enforced lint and type rules.
 
-Then review the code under `e2e/` (excluding `scripts/capture/`, which is out of scope, and generated folders `node_modules`, `playwright-report`, `test-results`, `.auth`).
+Then review the code under `e2e/` (excluding `scripts/capture/`, which is out of scope, and `seed/seed.spec.ts`, the Playwright agents' setup-only seed, which by design has no scenario ID, suite tag or assertion, and generated folders `node_modules`, `playwright-report`, `test-results`, `.auth`).
 
 ## Procedure
 
@@ -47,7 +47,7 @@ Then review the code under `e2e/` (excluding `scripts/capture/`, which is out of
 - New test data is in `testData/`, not inline.
 - API checks use the `api` project and the API fixtures, not a browser page.
 - Each test has exactly one suite tag and a module tag. `@mutating` and `@defect-check` are used where they apply.
-- Titles carry the scenario ID and legend tag. The ID must exist in `doc/securebank-test-scenarios.md`. A test title with no traceable ID is a finding.
+- Titles carry the scenario ID and legend tag. The ID must exist in `doc/securebank-test-scenarios.md` or in one `doc/jira-<key>-test-scenarios.md`. A test title with no traceable ID is a finding. A test whose ID comes from a Jira file must also carry that ticket's tag (for example `@SB-123`).
 - Defect checks use `test.fail(...)` with a message naming the defect ID, and the test is tagged `@defect-check`.
 - No `test.only`, `test.skip` without a reason, or `fixme` left in committed code.
 - Dependencies point downward: tests use fixtures, fixtures use pages and APIs, pages use utils and test data. A page importing a spec, or a util importing a page, is a finding.

@@ -1,28 +1,71 @@
-import type { Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
-// The bank's data lives in the browser under this key (client-side store, see exploration notes).
-export const BANK_STORE_KEY = 'bank-app-v4';
+export const BANK_STATE_KEY = 'bank-app-v4';
 
-interface BankStore {
-  state: {
-    currentUsername: string;
-    accounts: Record<string, Array<{ name: string; balance: number; accountNumber: string }>>;
-  };
-}
-
-// Reads the bank store directly. Assertions use it to check balances without scraping the UI.
+// Reads the client-side bank store and browser storage. The app keeps all its data in
+// localStorage, so these reads replace API calls for client-side rules.
 export class BankStateApi {
   constructor(private readonly page: Page) {}
 
-  async read(): Promise<BankStore> {
-    const raw = await this.page.evaluate((key) => localStorage.getItem(key), BANK_STORE_KEY);
-    if (!raw) throw new Error(`No bank state under localStorage["${BANK_STORE_KEY}"]`);
-    return JSON.parse(raw) as BankStore;
+  isSeeded(): Promise<boolean> {
+    return this.page.evaluate((key) => localStorage.getItem(key) !== null, BANK_STATE_KEY);
   }
 
-  async balances(username: string): Promise<Record<string, number>> {
-    const store = await this.read();
-    const accounts = store.state.accounts[username] ?? [];
-    return Object.fromEntries(accounts.map((a) => [a.name, a.balance]));
+  // The parsed bank store, or null when the app has not seeded it yet.
+  snapshot(): Promise<unknown> {
+    return this.page.evaluate((key) => {
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as unknown) : null;
+    }, BANK_STATE_KEY);
+  }
+
+  localStorageKeys(): Promise<string[]> {
+    return this.page.evaluate(() => Object.keys(localStorage).sort());
+  }
+
+  currentUsername(): Promise<string | null> {
+    return this.page.evaluate((key) => {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { state?: { currentUsername?: string | null } };
+      return parsed.state?.currentUsername ?? null;
+    }, BANK_STATE_KEY);
+  }
+
+  // Paths in localStorage and sessionStorage (JSON parsed) whose string value contains `secret`.
+  // Returns paths only, never values.
+  storagePathsContaining(secret: string): Promise<string[]> {
+    return this.page.evaluate((needle) => {
+      const hits: string[] = [];
+      const walk = (value: unknown, path: string): void => {
+        if (typeof value === 'string') {
+          if (value.includes(needle)) hits.push(path);
+        } else if (value && typeof value === 'object') {
+          for (const [key, child] of Object.entries(value as Record<string, unknown>)) walk(child, `${path}.${key}`);
+        }
+      };
+      const scan = (storage: Storage, name: string): void => {
+        for (let index = 0; index < storage.length; index += 1) {
+          const key = storage.key(index);
+          if (key === null) continue;
+          const raw = storage.getItem(key) ?? '';
+          let parsed: unknown = raw;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            parsed = raw;
+          }
+          walk(parsed, `${name}[${key}]`);
+        }
+      };
+      scan(localStorage, 'localStorage');
+      scan(sessionStorage, 'sessionStorage');
+      return hits.sort();
+    }, secret);
+  }
+
+  async cookiesContain(secret: string): Promise<boolean> {
+    const cookies = await this.page.context().cookies();
+    return cookies.some((cookie) => cookie.value.includes(secret) || decodeURIComponent(cookie.value).includes(secret));
   }
 }

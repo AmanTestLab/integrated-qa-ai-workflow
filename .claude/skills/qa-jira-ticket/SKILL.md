@@ -61,7 +61,7 @@ Gather everything a tester needs from a Jira ticket and save it as a context rep
 
 ## Rules
 
-- Read-only. Do not edit or transition the ticket, and do not post comments. Posting is a separate step, done by `qa-scenarios` only after the user asks for it.
+- Read-only. Do not edit or transition the ticket, and do not post comments. Posting is a separate step, done by `qa-scenarios` after the user approves the scenarios.
 - Quote text exactly. Do not invent acceptance criteria. If the ticket has none, say so under "Acceptance criteria".
 - Keep secrets out of the report. If a comment or page contains a password, token or account number, record that it contains one and do not copy the value.
 - If the ticket key does not exist or the user has no access, stop and report the error from the tool. Do not write a partial report.

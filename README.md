@@ -45,7 +45,10 @@ The pipeline is implemented as skills in `.claude/skills/`, coordinated by the `
 
 | Stage | Skill |
 |---|---|
-| Explore, scenarios, strategy | `qa-explore`, `qa-scenarios`, `qa-strategy` |
+| Explore (Playwright MCP), scenarios, strategy | `qa-explore`, `qa-scenarios`, `qa-strategy` |
+| Jira ticket as the test basis | `qa-jira-ticket` |
+| Map Jira acceptance criteria onto the live app (Playwright test planner) | `qa-app-mapping`, agent `playwright-test-planner` |
+| Verify expected results in the live app (Playwright MCP) | `qa-verify` |
 | Automate | `qa-generate-test` (generate, run, fix loop) |
 | Code review | `qa-code-review` |
 | Coverage gaps | `qa-coverage-gap` |

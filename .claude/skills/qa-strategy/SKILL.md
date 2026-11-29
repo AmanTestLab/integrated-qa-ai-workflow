@@ -25,7 +25,11 @@ When the user gives a Jira ticket key:
    b. Run `qa-scenarios` on that context file. This writes `doc/jira-<key>-test-scenarios.md`, posts the scenario titles as a Jira comment, and moves the ticket to `TC Creation In Progress`. Those Jira steps are part of `qa-scenarios`; do not repeat them here.
 3. Then apply this skill to `doc/jira-<key>-test-scenarios.md`.
 
-A Jira source has no exploration report, so nothing is `Ready` unless the ticket quotes the exact expected result. Most scenarios will be `Verify`, and the rules below send them to `Explore first`. Say this in the strategy's "Actions before automation" section.
+A Jira source has no exploration report, so nothing is `Ready` unless the ticket quotes the exact expected result. Most scenarios will be `Verify`, and the rules below send them to `Explore first`. `qa-verify` then confirms them in the live app. Say this in the strategy's "Actions before automation" section.
+
+## Re-run after qa-verify
+
+When `qa-verify` has changed statuses or expected results, re-run this skill on the same source. Update only the rows whose status, expected result or `Re-layer` note changed, and keep every other row as it is. List the changed IDs, with their old and new decisions, at the top of "Actions before automation".
 
 ## Output
 
@@ -40,6 +44,8 @@ A Jira source has no exploration report, so nothing is `Ready` unless the ticket
 | UI (E2E) | Rendered text, navigation, user flow, browser-only behavior | High: slower, more flaky, more maintenance | Critical user journeys, visible messages, browser behavior |
 
 Unit tests are out of scope: no source code was explored. Keep the pyramid shape: most automated checks at the API layer, a small number of UI journeys at the top. If a check can run at the API layer with the same confidence, prefer the API layer.
+
+Assign the API layer only when the operation makes a real request: one listed in the exploration report's Network section, or observed by `qa-verify`. SecureBank keeps its data in the browser, and its only server call is the session check. Most of its business rules therefore run client-side and cannot be tested at the API layer. For those rules, the cheap check is a UI test that reads the bank state through the `bankState` fixture, instead of scraping the screen. Note "state check" in the Note column. An `[API]` scenario with no real request gets the decision `Drop` (if a UI or state scenario already covers the rule) or a UI layer with a note.
 
 ## Suite tags
 
@@ -81,7 +87,7 @@ Assign one decision per scenario:
 |---|---|
 | `Automate now` | Expected result is observed (`Ready`) or the check is a defect check, and cost is `S` or `M` |
 | `Automate with data reset` | Mutates balances or records. Requires a reset or cleanup step before the next run |
-| `Explore first` | Status is `Verify` and the expected result is not yet observed |
+| `Explore first` | Status is `Verify` and the expected result is not yet observed. Run `qa-verify` next, then re-run this skill |
 | `Isolated env only` | Destructive or can lock shared accounts. Never run against shared seed data |
 | `Drop` | Duplicates another scenario's coverage, or value is `L` and cost is `M` or `L` |
 

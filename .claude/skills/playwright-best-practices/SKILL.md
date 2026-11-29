@@ -352,7 +352,16 @@ console.log(`Seats before: ${before}, after: ${after}`);
 ```
 
 ### Probe Selectors and Values
-Use `scripts/capture/` for one-off probes to find selectors and observed values. These scripts are not part of the suite and must not be imported by specs.
+Use the Playwright MCP browser first. It runs the same engine as the suite, with an isolated profile at the suite's viewport (see `.mcp.json`):
+
+- `browser_snapshot`: roles, accessible names and visible text, to choose a role locator.
+- `browser_evaluate` with `() => [...document.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))`: the test IDs on the page.
+- `browser_evaluate` with `() => document.querySelectorAll('[data-testid="<id>"]').length`: confirm a locator matches exactly one element.
+- `browser_network_requests` and `browser_console_messages`: requests and errors an action causes.
+
+Inside this repository, prefer the `playwright-test` server: `planner_setup_page` with the `seed` project starts the browser from the saved session, `browser_generate_locator` returns the recommended locator for a snapshot element, and `test_debug` pauses a failing test at its failing line.
+
+`qa-explore`, `qa-app-mapping`, `qa-verify`, `qa-generate-test` (Step 2b) and `qa-heal` use these. Use `scripts/capture/` only for repeatable probes that need a script. Those scripts are not part of the suite and must not be imported by specs.
 
 ---
 

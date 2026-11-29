@@ -1,14 +1,11 @@
-// Setup project: signs in once as the standard user and saves the session for the UI projects.
-import { test as setup, expect } from '@playwright/test';
-import { USERS } from '../testData/users';
-import { ROUTES } from '../testData/index';
-import { LoginPage } from '../pages/LoginPage';
+import { test as setup, expect } from '../fixtures';
 import { STORAGE_STATE } from './roles';
+import { USERS } from '../testData';
 
-setup('authenticate standard user', async ({ page }) => {
-  const login = new LoginPage(page);
-  await login.goto();
-  await login.signIn(USERS.standard.username, USERS.standard.password);
-  await expect(page).toHaveURL(new RegExp(`/${ROUTES.dashboard}$`));
+// Signs in once as standard_user and saves the session for the `ui` and `seed` projects.
+setup('sign in as standard_user and save the session', async ({ page, loginPage, dashboardPage }) => {
+  await loginPage.goto();
+  await loginPage.signIn(USERS.standard.username, USERS.standard.password);
+  await expect(dashboardPage.welcomeMessage).toBeVisible();
   await page.context().storageState({ path: STORAGE_STATE.standard });
 });

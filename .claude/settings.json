@@ -1,5 +1,5 @@
 {
   "enabledPlugins": {
-    "browser-use@anthropic-plugin-directory": true
+    "browser-use@anthropic-plugin-directory": false
   }
 }
