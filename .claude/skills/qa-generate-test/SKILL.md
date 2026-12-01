@@ -1,24 +1,28 @@
 ---
 name: qa-generate-test
-description: Generate Playwright + TypeScript tests for one feature of the SecureBank e2e suite from the test strategy and scenarios, placing each spec in e2e/tests/features/<area>/ and each locator or action in its page class. Then run the tests, review failures, fix them, and repeat until green or a stop condition is reached. When all tests pass, commit the changes on a branch and open a pull request. For a Jira ticket key, reads the ticket's strategy and scenarios (doc/jira-<KEY>-*.md) instead of the SecureBank ones. Use after qa-strategy, or when asked to generate, run and fix automated tests for a feature or a Jira ticket.
+description: Generate Playwright + TypeScript tests for one feature of the e2e suite from the test strategy and scenarios, placing each spec in e2e/tests/features/<area>/ and each locator or action in its page class. Then run the tests, review failures, fix them, and repeat until green or a stop condition is reached. When all tests pass, commit the changes on a branch and open a pull request. For a Jira ticket key, reads the ticket's strategy and scenarios (doc/jira-<KEY>-*.md) instead of the app-level ones. Use after qa-strategy, or when asked to generate, run and fix automated tests for a feature or a Jira ticket.
 ---
 
 # qa-generate-test
+
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
 
 Turn the approved scenarios into working Playwright tests, run them, and repair what breaks. One feature per invocation. The loop is: generate, run, review, fix, repeat.
 
 ## Inputs (read before writing any code)
 
-Read these in full, in this order. The source is either the SecureBank app (the default) or a Jira ticket, given as a key such as `SB-123`.
+Read these in full, in this order. The source is either the app in `qa-project.env` (the default) or a Jira ticket, given as a key such as `ABC-123`.
 
-1. The strategy: `doc/securebank-test-strategy.md`, or for a Jira ticket `doc/jira-<key>-test-strategy.md`. It holds the suite and decision for each scenario.
-2. The scenarios: `doc/securebank-test-scenarios.md`, or for a Jira ticket `doc/jira-<key>-test-scenarios.md`. These hold the scenario IDs, tags, priorities, status and expected results for the feature.
-3. `doc/securebank-exploration.md`: only the parts that describe the feature's pages, data and observed messages. A Jira source has no exploration report. Use `doc/jira-<key>-context.md` instead, for the ticket's acceptance criteria and quoted messages.
+1. The strategy: `doc/<PROJECT_SLUG>-test-strategy.md`, or for a Jira ticket `doc/jira-<key>-test-strategy.md`. It holds the suite and decision for each scenario.
+2. The scenarios: `doc/<PROJECT_SLUG>-test-scenarios.md`, or for a Jira ticket `doc/jira-<key>-test-scenarios.md`. These hold the scenario IDs, tags, priorities, status and expected results for the feature.
+3. `doc/<PROJECT_SLUG>-exploration.md`: only the parts that describe the feature's pages, data and observed messages. A Jira source has no exploration report. Use `doc/jira-<key>-context.md` instead, for the ticket's acceptance criteria and quoted messages.
 4. Framework standards: `e2e/README.md` (layers, conventions, tags, selectors, adding a test), `CLAUDE.md` (architecture and facts that affect test code), and `e2e/playwright.config.ts` (projects and `testMatch`).
 5. Existing framework code to reuse: `e2e/fixtures/index.ts`, `e2e/pages/` (base class, the page for this feature, components), `e2e/testData/`, `e2e/utils/`, `e2e/api/`.
-6. One existing spec as a style reference, for example `e2e/tests/features/login/login.spec.ts`.
+6. One existing spec under `e2e/tests/features/` as a style reference.
 7. The `playwright-best-practices` skill, for coding standards and patterns. If it does not exist, use the standards above and the existing code as the reference, and apply standard Playwright practice (web-first assertions, `getByTestId` and role locators, no fixed waits) where they do not conflict with them.
 
+
+Before Step 1, run `python3 scripts/qa_framework.py verify`. If it fails, stop and ask for `qa-framework-setup` to be run.
 
 If the strategy or scenarios document is missing, stop and ask for `qa-strategy` or `qa-scenarios` to be run first. For a Jira key whose scenarios do not exist yet, run `qa-strategy` with the key, which generates them through `qa-jira-ticket` and `qa-scenarios`.
 
@@ -34,24 +38,24 @@ From the strategy's decision table, take the scenarios for the feature with thes
 | `Isolated env only` | No. Report the ID and skip it. |
 | `Drop` | No |
 
-Also check the scenario status. A `Verify` scenario that the strategy marks `Automate now` must have its expected result confirmed first. For the SecureBank source, confirm it in the exploration report. For a Jira source, confirm it only if the ticket quotes the exact expected result in the context report. If it is not confirmed, skip it and report it.
+Also check the scenario status. A `Verify` scenario that the strategy marks `Automate now` must have its expected result confirmed first. For the app source, confirm it in the exploration report. For a Jira source, confirm it only if the ticket quotes the exact expected result in the context report. If it is not confirmed, skip it and report it.
 
 Check for existing coverage before writing: `grep -rn "<ID>" e2e/tests`. Do not generate a test for an ID that already exists.
 
-Jira scenario IDs carry the ticket key (for example `SB-123-LOGIN-001`), so they do not collide with SecureBank IDs. An older Jira file may still use bare module IDs such as `LOGIN-001`. If such an ID already exists in `e2e/tests` for a different behavior, do not reuse it and do not overwrite the existing test. Stop and report the collision so the ID can be renamed in its scenarios file.
+Jira scenario IDs carry the ticket key (for example `ABC-123-LOGIN-001`), so they do not collide with app-level IDs. An older Jira file may still use bare module IDs such as `LOGIN-001`. If such an ID already exists in `e2e/tests` for a different behavior, do not reuse it and do not overwrite the existing test. Stop and report the collision so the ID can be renamed in its scenarios file.
 
 ## Step 1b: Jira status (only for a Jira source)
 
-Before generating code, move the ticket to `Automation In Progress`:
+Before generating code, move the ticket to the status named by `JIRA_STATUS_AUTOMATION_STARTED`. If that key is blank, skip this step and say so.
 
-1. Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId`, unless it is already known in this run.
-2. Call `mcp__jira__getTransitionsForJiraIssue` with `issueIdOrKey` set to `<KEY>`. Find the transition whose name or target status is exactly `Automation In Progress`. Match the name exactly; do not guess a close one.
+1. Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId` of the site `JIRA_SITE`, unless it is already known in this run.
+2. Call `mcp__jira__getTransitionsForJiraIssue` with `issueIdOrKey` set to `<KEY>`. Find the transition whose name or target status is exactly `JIRA_STATUS_AUTOMATION_STARTED`. Match the name exactly; do not guess a close one.
 3. If no transition matches, stop and report the transitions the ticket does offer. Do not move it to a different status.
-4. If the ticket is already in `Automation In Progress`, skip the transition and say so.
+4. If the ticket is already in `JIRA_STATUS_AUTOMATION_STARTED`, skip the transition and say so.
 5. Otherwise call `mcp__jira__transitionJiraIssue` with that transition's ID, once. If it fails, report the error and continue with the generation, since the status is not needed to write tests.
 6. Report the final status in the final message.
 
-This step and the Jira update in Step 8 are the only Jira writes in this skill. For the SecureBank source, skip both.
+This step and the Jira update in Step 8 are the only Jira writes in this skill. For the app source, skip both.
 
 ## Step 2: generate the code
 
@@ -64,12 +68,15 @@ Put each piece in the layer that owns it:
 | Seed values, messages, routes, users | `e2e/testData/`. Add new values here, never inline in a spec. |
 | Helpers for parsing or comparing | `e2e/utils/` |
 | Test code | `e2e/tests/features/<area>/<area>.spec.ts` |
+| Page fixtures | `e2e/fixtures/index.ts` (project). Never `fixtures/framework.ts`. |
+
+Never edit a shared-layer file (a path in `framework-manifest.txt`, such as `auth/`, `env/`, `seed/`, `fixtures/framework.ts`, `pages/base/`, `api/AppStateApi.ts`, `playwright.config.ts`). If a test cannot be written without changing one, stop and report the framework change needed. App-specific state readers go in a project subclass of `AppStateApi`.
 
 Rules for the spec:
 
 - Import `test` and `expect` from `../../../fixtures`, never from `@playwright/test`.
-- Title format: `<ID> [<TAG>] <scenario title>`, for example `LOGIN-001 [POS] Sign in with standard_user lands on the dashboard`. Use the scenario's ID, tag and title.
-- Add `{ tag: [...] }` with exactly one suite tag (`@smoke`, `@sanity` or `@feature`), the module tag (`@login`, `@transfer`, ...), and `@security`, `@mutating` or `@defect-check` where they apply. For a Jira source, also add the ticket tag (for example `@SB-123`), so `npx playwright test --grep @SB-123` runs the ticket's tests.
+- Title format: `<ID> [<TAG>] <scenario title>`, for example `LOGIN-001 [POS] Sign in with the standard user lands on the dashboard`. Use the scenario's ID, tag and title.
+- Add `{ tag: [...] }` with exactly one suite tag (`@smoke`, `@sanity` or `@feature`), the module tag (`@login`, `@transfer`, ...), and `@security`, `@mutating` or `@defect-check` where they apply. For a Jira source, also add the ticket tag (for example `@ABC-123`), so `npx playwright test --grep @ABC-123` runs the ticket's tests.
 - Use `test.use({ storageState: ... })` or `beforeEach` for setup. Each browser test starts from the saved seed session.
 - Assert in the test body with web-first assertions (`toBeVisible`, `toHaveURL`, `toHaveText`). Read state through the page object.
 - Do not put selectors in specs. No `page.locator('css')`, no `waitForTimeout`, no `process.env`.
@@ -78,7 +85,7 @@ Rules for the spec:
 
 Known defects: when the scenario is a defect candidate or the app is known to be wrong, write the test with the expected (correct) behavior, tag it `@defect-check`, and wrap the assertion in `test.fail(...)`. The test then passes while the defect exists. Never weaken an assertion to match what the app currently does.
 
-API scenarios go in `e2e/tests/features/api/` and use the `api` project (no browser session), with the `sessionApi` or `bankState` fixtures.
+API scenarios go in `e2e/tests/features/api/` and use the `api` project (no browser session), with the `sessionApi` or `appState` fixtures.
 
 ## Step 2b: check new locators in the live app (Playwright MCP)
 
@@ -170,11 +177,11 @@ Every repetition must pass. If one fails, the test is flaky: go back to Step 5 a
 If the caller says not to commit (for example a CI prompt), skip the rest of this step and report the changed files.
 
 1. **Scope the change.** Run `git status --short` from the repository root. Stage only the files this run created or changed: the feature's spec, its page class and components, the `testData/`, `utils/` or `api/` files it touched, and any scenario status update. Do not stage changes that were already in the working tree before this run (for example `.mcp.json` or other skill files). If you cannot tell whether a file belongs to this run, leave it unstaged and list it in the report.
-2. **Branch.** If the current branch is `main`, create one named `test/<area>-automation` (for example `test/login-automation`), or `test/jira-<key>-automation` for a Jira source. If the branch is already a feature branch, use it. Never commit to `main`.
+2. **Branch.** If the current branch is `GIT_BASE_BRANCH`, create one named `test/<area>-automation` (for example `test/login-automation`), or `test/jira-<key>-automation` for a Jira source. If the branch is already a feature branch, use it. Never commit to `GIT_BASE_BRANCH`.
 3. **Commit.** Use the subject `test(e2e): automate <area> scenarios` and a body that lists the scenario IDs. End the message with this line:
    `Generated by the qa-generate-test skill.`
 4. **Push.** Run `git push -u origin <branch>`. If the push fails, report the error and stop. Never force-push.
-5. **Open the PR.** First run `gh pr view <branch> --json url`. If a pull request is already open for the branch, the push has updated it. Do not open a second one; use its URL. Otherwise run `gh pr create --base main --head <branch>` with the title `test(e2e): <area> automation (<IDs or KEY>)`. If `.github/PULL_REQUEST_TEMPLATE.md` or a `.github/PULL_REQUEST_TEMPLATE/` folder exists, structure the body from it. Otherwise use these sections:
+5. **Open the PR.** First run `gh pr view <branch> --json url`. If a pull request is already open for the branch, the push has updated it. Do not open a second one; use its URL. Otherwise run `gh pr create --base <GIT_BASE_BRANCH> --head <branch>` with the title `test(e2e): <area> automation (<IDs or KEY>)`. If `.github/PULL_REQUEST_TEMPLATE.md` or a `.github/PULL_REQUEST_TEMPLATE/` folder exists, structure the body from it. Otherwise use these sections:
    - **Scenarios automated:** IDs, tags and the spec file path.
    - **Skipped:** each skipped ID with its reason (decision or status).
    - **Run result:** passed, failed and `test.fail` counts, copied from the actual run output.
@@ -185,7 +192,7 @@ If the caller says not to commit (for example a CI prompt), skip the rest of thi
    `Generated by the qa-generate-test skill.`
 
    Pass the body with a heredoc. If `gh` is not authenticated, use the GitHub MCP `create_pull_request` tool with the same content.
-6. **Update the Jira ticket (Jira source only).** Post one comment to `<KEY>` with `mcp__jira__addCommentToJiraIssue`: the PR URL, the scenario IDs automated, and the run counts. Then call `mcp__jira__getTransitionsForJiraIssue` and move the ticket to `Automation Review` only if a transition with exactly that name or target status exists. If none exists, skip the move and report the transitions the ticket offers. Make each call once; if one fails, report the error and continue.
+6. **Update the Jira ticket (Jira source only).** Post one comment to `<KEY>` with `mcp__jira__addCommentToJiraIssue`: the PR URL, the scenario IDs automated, and the run counts. Then call `mcp__jira__getTransitionsForJiraIssue` and move the ticket to the status named by `JIRA_STATUS_AUTOMATION_REVIEW` (skip it when that key is blank) only if a transition with exactly that name or target status exists. If none exists, skip the move and report the transitions the ticket offers. Make each call once; if one fails, report the error and continue.
 7. **Stop after the PR.** Do not merge it or close it.
 8. **Final message.** Report the PR URL, the branch name, the list of committed files, and the Jira comment and status. Also list any files left unstaged.
 
@@ -196,5 +203,5 @@ If the caller says not to commit (for example a CI prompt), skip the rest of thi
 - Locators belong in page classes, data in `testData/`, assertions in tests.
 - Prefer the API layer when the strategy says the same check can run there.
 - Do not edit `doc/` files as part of a generate-and-fix loop, except to update a scenario's status to `Defect candidate` when a defect is confirmed.
-- Jira writes happen only for a Jira source: the status change in Step 1b, and the PR comment and `Automation Review` move in Step 8. Posting the scenario comment belongs to `qa-scenarios`.
-- Commit and push only in Step 8, and only when every test is green. Never commit to `main`, never force-push, and never merge the pull request. Stopped or failing runs leave the changes uncommitted for the user to review.
+- Jira writes happen only for a Jira source: the status change in Step 1b, and the PR comment and `JIRA_STATUS_AUTOMATION_REVIEW` move in Step 8. Posting the scenario comment belongs to `qa-scenarios`.
+- Commit and push only in Step 8, and only when every test is green. Never commit to `GIT_BASE_BRANCH`, never force-push, and never merge the pull request. Stopped or failing runs leave the changes uncommitted for the user to review.

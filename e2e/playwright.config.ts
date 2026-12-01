@@ -8,7 +8,8 @@ import { STORAGE_STATE } from './auth/roles';
 //   api    - request-level tests, no browser session
 //   seed   - one setup-only test (seed/seed.spec.ts) that the Playwright test agents run to open
 //            the app from the saved session. It holds no scenario and asserts nothing.
-// Tests run one at a time: the demo's state is per browser context, and the reporters expect
+// Project settings (base URL, viewport, users) come from ../qa-project.env through env/config.ts.
+// Tests run one at a time: the app's state is per browser context, and the reporters expect
 // a stable order in CI.
 export default defineConfig({
   testDir: './tests',
@@ -22,10 +23,20 @@ export default defineConfig({
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
+    // Raw results for the Allure 3 report (allurerc.mjs). Build it with `npm run allure:generate`.
+    [
+      'allure-playwright',
+      {
+        resultsDir: 'allure-results',
+        detail: true,
+        suiteTitle: true,
+        environmentInfo: { environment: env.name, baseUrl: env.baseUrl, node: process.version },
+      },
+    ],
   ],
   use: {
     baseURL: env.baseUrl,
-    viewport: { width: 1680, height: 906 },
+    viewport: env.viewport,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -36,7 +47,7 @@ export default defineConfig({
       name: 'ui',
       testMatch: /features\/(?!api\/).*\.spec\.ts/,
       dependencies: ['setup'],
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1680, height: 906 }, storageState: STORAGE_STATE.standard },
+      use: { ...devices['Desktop Chrome'], viewport: env.viewport, storageState: STORAGE_STATE.standard },
     },
     {
       name: 'api',
@@ -48,7 +59,7 @@ export default defineConfig({
       testDir: './seed',
       testMatch: /seed\.spec\.ts/,
       dependencies: ['setup'],
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1680, height: 906 }, storageState: STORAGE_STATE.standard },
+      use: { ...devices['Desktop Chrome'], viewport: env.viewport, storageState: STORAGE_STATE.standard },
     },
   ],
 });

@@ -5,20 +5,22 @@ description: Read a Jira ticket (summary, description, comments, and linked Conf
 
 # qa-jira-ticket
 
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
+
 Gather everything a tester needs from a Jira ticket and save it as a context report that `qa-scenarios` can use as its input.
 
 ## Inputs
 
-- Jira issue key, for example `SB-123`. Required. If it is missing, ask for it.
+- Jira issue key, for example `ABC-123`. Required. If it is missing, ask for it.
 - Optional: Confluence links. Found automatically in the description and comments.
 
 ## Output
 
-`doc/jira-<KEY>-context.md`, where `<KEY>` is the issue key in lowercase, for example `doc/jira-sb-123-context.md`.
+`doc/jira-<KEY>-context.md`, where `<KEY>` is the issue key in lowercase, for example `doc/jira-abc-123-context.md`.
 
 ## Procedure
 
-1. **Resolve the site.** Call `mcp__jira__getAccessibleAtlassianResources` to get the `cloudId`. Reuse it for every later call in this run.
+1. **Resolve the site.** Call `mcp__jira__getAccessibleAtlassianResources` and take the `cloudId` of the site whose URL matches `JIRA_SITE`. If none matches, stop and list the sites returned. Reuse it for every later call in this run.
 2. **Fetch the issue.** Call `mcp__jira__getJiraIssue` with `fields` set to `["summary","description","status","issuetype","priority","labels","components","assignee","reporter","created","updated","comment","issuelinks","attachment"]` and `responseContentFormat` set to `markdown`.
    - Read every comment, not just the last one. Note the author and date for each.
    - Record linked issues (`issuelinks`) and attachment names. Do not download attachments.

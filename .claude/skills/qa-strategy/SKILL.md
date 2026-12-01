@@ -1,17 +1,19 @@
 ---
 name: qa-strategy
-description: Review a test scenarios document (doc/<project>-test-scenarios.md, or doc/jira-<KEY>-test-scenarios.md for a Jira ticket) and decide which scenarios belong at which level of the test pyramid (API or UI), tag each as smoke, sanity or feature, and estimate automation and run cost, optimizing for maximum coverage, minimum cost and fast feedback. For a Jira ticket key, generates the scenarios first through qa-jira-ticket and qa-scenarios. Use after qa-scenarios, before automation, or when asked for a test strategy for a Jira ticket.
+description: Review a test scenarios document (doc/<PROJECT_SLUG>-test-scenarios.md, or doc/jira-<KEY>-test-scenarios.md for a Jira ticket) and decide which scenarios belong at which level of the test pyramid (API or UI), tag each as smoke, sanity or feature, and estimate automation and run cost, optimizing for maximum coverage, minimum cost and fast feedback. For a Jira ticket key, generates the scenarios first through qa-jira-ticket and qa-scenarios. Use after qa-scenarios, before automation, or when asked for a test strategy for a Jira ticket.
 ---
 
 # qa-strategy
+
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
 
 Decide what to automate, at which layer, in which suite, and at what cost. The goal is maximum risk coverage for minimum cost and fast feedback.
 
 ## Inputs
 
-- Scenarios: `doc/<project>-test-scenarios.md`. Read all of it. Every scenario ID, tag, priority and status matters.
-- The exploration report (`doc/<project>-exploration.md`) only when a scenario's expected result needs context.
-- Or a Jira ticket key (for example `SB-123`). See "Jira ticket input" below.
+- Scenarios: `doc/<PROJECT_SLUG>-test-scenarios.md`. Read all of it. Every scenario ID, tag, priority and status matters.
+- The exploration report (`doc/<PROJECT_SLUG>-exploration.md`) only when a scenario's expected result needs context.
+- Or a Jira ticket key (for example `ABC-123`). See "Jira ticket input" below.
 
 If a scenarios document is missing for an app, stop and ask for `qa-scenarios` to be run first.
 
@@ -22,7 +24,7 @@ When the user gives a Jira ticket key:
 1. If `doc/jira-<key>-test-scenarios.md` exists, use it. Do not regenerate it unless the user asks.
 2. If it does not exist:
    a. Run `qa-jira-ticket` for the key. This writes `doc/jira-<key>-context.md`.
-   b. Run `qa-scenarios` on that context file. This writes `doc/jira-<key>-test-scenarios.md`, posts the scenario titles as a Jira comment, and moves the ticket to `TC Creation In Progress`. Those Jira steps are part of `qa-scenarios`; do not repeat them here.
+   b. Run `qa-scenarios` on that context file. This writes `doc/jira-<key>-test-scenarios.md`, posts the scenario titles as a Jira comment, and moves the ticket to `JIRA_STATUS_SCENARIOS_WRITTEN`. Those Jira steps are part of `qa-scenarios`; do not repeat them here.
 3. Then apply this skill to `doc/jira-<key>-test-scenarios.md`.
 
 A Jira source has no exploration report, so nothing is `Ready` unless the ticket quotes the exact expected result. Most scenarios will be `Verify`, and the rules below send them to `Explore first`. `qa-verify` then confirms them in the live app. Say this in the strategy's "Actions before automation" section.
@@ -33,7 +35,7 @@ When `qa-verify` has changed statuses or expected results, re-run this skill on 
 
 ## Output
 
-- From an app: `doc/<project>-test-strategy.md`, where `<project>` matches the scenarios document.
+- From an app: `doc/<PROJECT_SLUG>-test-strategy.md`.
 - From a Jira ticket: `doc/jira-<key>-test-strategy.md`, using the same key as the scenarios document.
 
 ## Pyramid layers
@@ -45,7 +47,7 @@ When `qa-verify` has changed statuses or expected results, re-run this skill on 
 
 Unit tests are out of scope: no source code was explored. Keep the pyramid shape: most automated checks at the API layer, a small number of UI journeys at the top. If a check can run at the API layer with the same confidence, prefer the API layer.
 
-Assign the API layer only when the operation makes a real request: one listed in the exploration report's Network section, or observed by `qa-verify`. SecureBank keeps its data in the browser, and its only server call is the session check. Most of its business rules therefore run client-side and cannot be tested at the API layer. For those rules, the cheap check is a UI test that reads the bank state through the `bankState` fixture, instead of scraping the screen. Note "state check" in the Note column. An `[API]` scenario with no real request gets the decision `Drop` (if a UI or state scenario already covers the rule) or a UI layer with a note.
+Assign the API layer only when the operation makes a real request: one listed in the exploration report's Network section, or observed by `qa-verify`. When the exploration report shows that the app keeps its data in the browser (Client storage section, `CLIENT_STATE_KEY`) and makes few or no server calls, most of its business rules run client-side and cannot be tested at the API layer. For those rules, the cheap check is a UI test that reads the app state through the `appState` fixture, instead of scraping the screen. Note "state check" in the Note column. An `[API]` scenario with no real request gets the decision `Drop` (if a UI or state scenario already covers the rule) or a UI layer with a note.
 
 ## Suite tags
 
@@ -114,7 +116,7 @@ Selection principles:
 ```markdown
 # <Project> - Test Strategy
 
-- Source: doc/<project>-test-scenarios.md
+- Source: doc/<PROJECT_SLUG>-test-scenarios.md
 - Goal: maximum coverage, minimum cost, fast feedback
 - Pyramid shape and counts
 - Suite targets and runtimes

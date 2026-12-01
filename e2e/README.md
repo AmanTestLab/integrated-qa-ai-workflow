@@ -1,7 +1,9 @@
-# SecureBank E2E framework
+# E2E framework
 
-Playwright + TypeScript tests for the SecureBank demo at https://qaplayground.com/bank/.
-Scenarios come from `../doc/securebank-test-scenarios.md`; the suite selection comes from `../doc/securebank-test-strategy.md`.
+Playwright + TypeScript tests for the app configured in `../qa-project.env` (`PROJECT_NAME`, `BASE_URL`).
+Scenarios come from `../doc/<PROJECT_SLUG>-test-scenarios.md` and `../doc/jira-<key>-test-scenarios.md`; the suite selection comes from the matching `-test-strategy.md` files.
+
+The framework layer is listed in `../framework-manifest.txt` (`env/`, `auth/`, `seed/`, `fixtures/framework.ts`, `pages/base/`, `api/AppStateApi.ts`, the shared utils, the config files). It is shared by every project and updated with `python3 ../scripts/qa_framework.py sync <remote>`, never edited in a project branch. Page classes, `fixtures/index.ts`, test data, specs and `scripts/capture/` belong to the current project; the `qa-framework-setup` skill creates them for a new app.
 
 ## Quick start
 
@@ -14,7 +16,23 @@ npm test                # everything
 npm run report          # open the HTML report
 ```
 
-Requirements: Node 20 or newer (CI uses 22).
+Requirements: Node 22.18 or newer (the Allure 3 CLI needs it; CI uses 22).
+
+## Allure 3 report
+
+Every run also writes raw results to `allure-results/` (the `allure-playwright` reporter in
+`playwright.config.ts`). The report settings are in `allurerc.mjs`.
+
+```bash
+npm run test:allure       # run everything, then build allure-report/
+npm run allure:generate   # build allure-report/ from the last run's allure-results/
+npm run allure:open       # serve allure-report/ and open it in the browser
+npx allure open allure-report --port 5252   # serve on a fixed port: http://localhost:5252
+```
+
+Run history (trends, flaky and new tests) is kept in `allure-history/` across local runs.
+The reporter adds to `allure-results/` on every run. `npm run test:allure` clears it first; after a
+plain `npm test`, delete it before the run if you do not want older results merged in.
 
 ## Layers
 
@@ -22,12 +40,12 @@ Dependencies point downward only: tests use fixtures, fixtures use pages and API
 
 | Layer | Folder | What lives there |
 |---|---|---|
-| Config and env | `env/`, `playwright.config.ts`, `.env.example` | Base URL, user credentials, CI flag. Tests read `env`, never `process.env`. |
-| Auth | `auth/` | `auth.setup.ts` signs in once and saves the session. `roles.ts` names the session files. |
-| Fixtures | `fixtures/index.ts` | Builds page objects and API clients for each test. Specs import `test` from here. |
+| Config and env | `env/`, `playwright.config.ts`, `.env.example` | Reads `../qa-project.env` and `.env`: base URL, paths, viewport, user credentials, CI flag. Tests read `env`, never `process.env`. |
+| Auth | `auth/` | `auth.setup.ts` signs in once per role in `SESSION_USERS` through `LoginPage.goto()` and `signIn()`, checks the browser reached `HOME_PATH`, and saves the session. `roles.ts` names the session files. |
+| Fixtures | `fixtures/framework.ts`, `fixtures/index.ts` | `framework.ts` (shared) gives `appState`. `index.ts` (project) adds page objects and API clients. Specs import `test` from `index.ts`. |
 | Pages | `pages/` | One class per page. Locators and actions only. Assertions stay in the tests. |
 | Components | `pages/components/` | Pieces shared across pages: the app shell (sidebar, topbar) and the data table. |
-| API | `api/` | `SessionApi` for the one server endpoint. `BankStateApi` reads the client-side bank store. |
+| API | `api/` | One class per real server endpoint. `AppStateApi` (fixture `appState`) reads the client-side store under `CLIENT_STATE_KEY`. |
 | Test data | `testData/` | Seeded values, messages, payloads, routes and users. |
 | Utils | `utils/` | Money and date parsing, ordering checks, the XSS probe. |
 | Tests | `tests/features/<area>/` | Specs grouped by feature. Titles carry the scenario ID, the legend tag and the suite tag. |
@@ -35,7 +53,7 @@ Dependencies point downward only: tests use fixtures, fixtures use pages and API
 
 ## Conventions
 
-**Test titles** follow the scenario document: `LOGIN-001 [POS] Sign in with standard_user lands on the dashboard`.
+**Test titles** follow the scenario document: `LOGIN-001 [POS] Sign in with the standard user lands on the dashboard`.
 
 **Tags** select suites:
 
@@ -63,26 +81,30 @@ Dependencies point downward only: tests use fixtures, fixtures use pages and API
 
 ## Environments
 
-Settings come from environment variables, or from `.env` in this folder (copy `.env.example`). Defaults point to the public demo.
+Project settings live in `../qa-project.env`. To override one locally (another environment, a secret), set it in `.env` in this folder (copy `.env.example`) or as an environment variable. Precedence: environment, `.env`, `qa-project.env`; a blank value falls through.
 
-| Variable | Default | Purpose |
+| Variable | Source | Purpose |
 |---|---|---|
-| `BASE_URL` | `https://qaplayground.com/bank/` | App under test |
-| `E2E_ENV` | `public-demo` | Name shown in logs; `ci` in CI |
-| `STANDARD_USERNAME` | `standard_user` | Sign-in user for the auth setup |
-| `STANDARD_PASSWORD` | `bank_sauce` | Its password |
+| `PROJECT_NAME` | `qa-project.env` | Name in the Allure report |
+| `BASE_URL` | `qa-project.env` | App under test |
+| `LOGIN_PATH`, `HOME_PATH` | `qa-project.env` | Sign-in page, and the page the seed test opens |
+| `VIEWPORT` | `qa-project.env` | Browser viewport, `WIDTHxHEIGHT` |
+| `CLIENT_STATE_KEY` | `qa-project.env` | `localStorage` key read by the `appState` fixture |
+| `STANDARD_USERNAME`, `STANDARD_PASSWORD` | `qa-project.env`, or `.env` and CI secrets for real apps | Sign-in user for the auth setup |
+| `E2E_ENV` | `.env` | Name shown in reports; `ci` in CI |
 
-The defaults are the public test accounts printed on the SecureBank login page.
+`env/config.ts` fails fast with a clear message when a required key is missing.
 
 ## CI
 
 `../.github/workflows/e2e.yml` runs the suite:
 
 - pull requests run `@smoke`
-- pushes to `main` run `@sanity`
+- pushes to the base branch (`main`) run `@sanity`
 - nightly runs and manual runs cover everything (manual runs can choose the suite)
 
-Reports are uploaded as artifacts: the HTML report and a JUnit file.
+Reports are uploaded as artifacts: the HTML report, the Allure report (`allure-report-<run id>`)
+and a JUnit file. To view the Allure artifact, unzip it and run `npx allure open <folder>` from `e2e/`.
 
 ## Troubleshooting
 
