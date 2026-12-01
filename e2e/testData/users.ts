@@ -14,6 +14,12 @@ export const USERS = {
     username: 'locked_user',
     password: 'bank_sauce',
   },
+  // Published test user with an overdrawn checking account (doc/jira-sb-5-verification-2026-12-01-2357.md).
+  overdraft: {
+    username: 'overdraft_user',
+    password: 'bank_sauce',
+    displayName: 'Casey',
+  },
 } as const;
 
 // Roles the framework's auth setup signs in once and saves (auth/auth.setup.ts). Must include

@@ -26,4 +26,5 @@ export const FORGOT_PASSWORD_TEXT = {
 
 export const DASHBOARD_TEXT = {
   welcome: (displayName: string): string => `Welcome back, ${displayName}`,
+  subtitle: "Here's your financial overview.",
 } as const;
