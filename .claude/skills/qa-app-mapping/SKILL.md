@@ -23,11 +23,21 @@ Load the tools in one ToolSearch call:
 
 `select:mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_navigate_back,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_hover,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_generate_locator,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
 
-1. Call `planner_setup_page` once, with `project` set to `seed` and `seedFile` set to `seed/seed.spec.ts`, before any other browser tool.
+1. Call `planner_setup_page` once, with `project` set to `seed` and `seedFile` set to `seed/seed.spec.ts`, before any other browser tool. It prints the whole page; use that output as the first page's snapshot instead of taking another.
 2. If it fails (for example the config cannot load, or the session file is missing), say so in the report's Tooling line. Then use the `playwright` MCP server (`@playwright/mcp`) with the same tool names under `mcp__playwright__`: clear `localStorage` and `sessionStorage`, open `BASE_URL` + `LOGIN_PATH`, and sign in as the standard user (`STANDARD_USERNAME`). `browser_generate_locator` is not available there; record the `data-testid` or role and name from the snapshot instead.
 3. For another role, clear storage and sign in as that role through the login page.
 
 Use `browser_snapshot` to read pages. Take a screenshot only when layout matters.
+
+### Keep tool output small
+
+Browser output is the largest cost of this skill. These rules cut it without losing evidence:
+
+- Read values with one `browser_evaluate` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new full-page `browser_snapshot`. Batch several reads, or several clicks on links that only navigate, into one call.
+- When refs are needed, snapshot only the region: `browser_snapshot` with `target` set to the page's root test ID. Take a full-page snapshot once per new page.
+- Actions return a link to a snapshot file. Do not open it unless the next step needs its refs.
+- Call `browser_network_requests` with `static: false` and a `filter` for the app's own requests (for example `/api/`). Leave out analytics and route prefetches.
+- Call `browser_console_messages` with `level: "error"` (or `"warning"` when warnings matter).
 
 ## Procedure
 
@@ -36,7 +46,7 @@ Use `browser_snapshot` to read pages. Take a screenshot only when layout matters
    - Route and page.
    - Controls involved: for each one, its locator from `browser_generate_locator` (or its `data-testid`, or role and name).
    - Current behavior: do the action the criterion describes, with harmless values, and record the exact text, value or URL that results. Use `browser_wait_for` with text, never a fixed time.
-   - Requests the action made (`browser_network_requests`): method, path, status, or "client-side only".
+   - Requests the action made (`browser_network_requests` with `static: false` and a `filter` for the app's requests): method, path, status, or "client-side only".
    - Console errors, if any.
 3. **Classify each criterion:**
 

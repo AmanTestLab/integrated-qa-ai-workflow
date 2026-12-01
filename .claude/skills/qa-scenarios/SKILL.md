@@ -34,7 +34,7 @@ Run these only after the user approves the scenarios file. Show the file, wait f
 
 Post the scenario titles to the source ticket as one Jira comment:
 
-1. Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId` of the site `JIRA_SITE`, unless it is already known in this run.
+1. Pass `JIRA_SITE` as the `cloudId` of every Jira call. Only if a call rejects it, call `mcp__jira__getAccessibleAtlassianResources` and use the `cloudId` of the site whose URL matches `JIRA_SITE`.
 2. Build the comment body from the scenario IDs and titles only. One line per scenario, grouped by module heading. Format each line as `<ID> <Title>`, for example `LOGIN-001 [POS] Sign in with ...`.
    - Do not include priorities, statuses, expected results, preconditions, or any other column.
    - Put a first line such as `Test scenario titles generated from the <KEY> ticket. Full list: doc/jira-<key>-test-scenarios.md`.
@@ -42,6 +42,8 @@ Post the scenario titles to the source ticket as one Jira comment:
 4. Report the comment ID, or the error, in the final message.
 
 After the comment is posted, move the ticket to the status named by `JIRA_STATUS_SCENARIOS_WRITTEN`. If that key is blank, skip the move and say so.
+
+If `JIRA_TRANSITION_SCENARIOS_WRITTEN` is set, call `mcp__jira__transitionJiraIssue` with that ID once and skip steps 1 to 4. The response names the new status. If it is not `JIRA_STATUS_SCENARIOS_WRITTEN`, report the mismatch (the ID in `qa-project.env` is wrong) and do not move the ticket again. If the call fails, use steps 1 to 5.
 
 1. Call `mcp__jira__getTransitionsForJiraIssue` with `issueIdOrKey` set to `<KEY>`. Find the transition whose name or target status is exactly `JIRA_STATUS_SCENARIOS_WRITTEN`. Match the name exactly; do not guess a close one.
 2. If no transition matches, stop and report the transitions the ticket does offer. Do not move it to a different status.
@@ -53,31 +55,7 @@ These two Jira writes (the comment and the transition) are the only places this 
 
 ## Legend (required in every scenario title)
 
-Each title starts with exactly one type tag:
-
-| Tag | Meaning |
-|---|---|
-| `[POS]` | Positive: valid input, expected success path |
-| `[NEG]` | Negative: invalid input, failure handling, rejected actions |
-| `[EDGE]` | Edge: boundaries, empty or extreme values, unusual state, timing |
-| `[API]` | API: request/response contract, status codes, data integrity at the service layer |
-| `[SEC]` | Security: authentication, authorization, injection, data exposure, session handling |
-
-Priority legend:
-
-| Priority | Meaning |
-|---|---|
-| `P1` | Critical. Smoke suite. Blocks release if failing. |
-| `P2` | Important. Regression suite. |
-| `P3` | Extended. Run in full regression or on demand. |
-
-Status legend (in the Status column):
-
-| Status | Meaning |
-|---|---|
-| `Ready` | Expected result is backed by an observed behavior (exploration report or a `qa-verify` run), or quoted exactly from the Jira ticket |
-| `Verify` | Expected result is not yet observed. `qa-verify` confirms it before automation |
-| `Defect candidate` | Observed behavior conflicts with what the app implies or the ticket requires |
+The type tags (`[POS]`, `[NEG]`, `[EDGE]`, `[API]`, `[SEC]`), priorities (`P1` to `P3`) and statuses (`Ready`, `Verify`, `Defect candidate`) are defined in `legend.md` in this skill's folder (`.claude/skills/qa-scenarios/legend.md`). Read it before writing. Each title starts with exactly one type tag. Do not copy the legend tables into the scenarios file; link to `legend.md` instead.
 
 ## Procedure
 
@@ -107,10 +85,9 @@ Status legend (in the Status column):
 # <Project> - Test Scenarios
 
 - Source: doc/<PROJECT_SLUG>-exploration.md, or doc/jira-<key>-context.md
-- Legend: tag, priority, status
+- Legend: link to `.claude/skills/qa-scenarios/legend.md` (not copied)
 - Summary counts by tag and priority
 
-## Legend
 ## Preconditions and test data
 ## <Module>
 | ID | Priority | Status | Title | Expected result |
