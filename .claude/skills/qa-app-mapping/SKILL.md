@@ -1,28 +1,30 @@
 ---
 name: qa-app-mapping
-description: Map each acceptance criterion of a Jira ticket onto the live SecureBank app with the Playwright test agents' browser (the playwright-test MCP server, started from the suite's seed test). For each criterion it records the page, the controls and their locators, the current behavior, and whether the app already behaves as required, behaves differently, or has nothing for it yet, plus questions for the product owner. Writes doc/jira-<key>-app-mapping.md for qa-scenarios. Used by the playwright-test-planner agent and by the qa-e2e Jira pipeline. Use after qa-jira-ticket, or when asked to map, ground or plan a Jira ticket against the app.
+description: Map each acceptance criterion of a Jira ticket onto the live app under test with the Playwright test agents' browser (the playwright-test MCP server, started from the suite's seed test). For each criterion it records the page, the controls and their locators, the current behavior, and whether the app already behaves as required, behaves differently, or has nothing for it yet, plus questions for the product owner. Writes doc/jira-<key>-app-mapping.md for qa-scenarios. Used by the playwright-test-planner agent and by the qa-e2e Jira pipeline. Use after qa-jira-ticket, or when asked to map, ground or plan a Jira ticket against the app.
 ---
 
 # qa-app-mapping
+
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
 
 A Jira ticket says what should happen. This skill finds where each requirement lands in the live app and what the app does there today, before any scenario is written. It is the requirement-analysis step of the Playwright planner. It is read-only: it does not change the app's data in a way that matters, the ticket, or the scenarios.
 
 ## Inputs
 
-1. The ticket key, for example `SB-123`. Below, `<key>` is the key in lowercase.
+1. The ticket key, for example `ABC-123`. Below, `<key>` is the key in lowercase.
 2. `doc/jira-<key>-context.md`, from `qa-jira-ticket`. If it is missing, stop and ask for `qa-jira-ticket` to run first.
-3. `doc/securebank-exploration.md`, if it exists: routes, test IDs and test users, to find pages faster.
+3. `doc/<PROJECT_SLUG>-exploration.md`, if it exists: routes, test IDs and test users, to find pages faster.
 
 ## Browser
 
-Use the `playwright-test` MCP server (the Playwright test agents' server). It reads `e2e/playwright.config.ts` and opens the page by running the seed test, so the browser starts from the saved `standard_user` session, at the suite's viewport and base URL.
+Use the `playwright-test` MCP server (the Playwright test agents' server). It reads `e2e/playwright.config.ts` and opens the page by running the seed test, so the browser starts from the saved session of the standard user (`STANDARD_USERNAME`), at the suite's viewport and base URL.
 
 Load the tools in one ToolSearch call:
 
 `select:mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_navigate_back,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_hover,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_generate_locator,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
 
 1. Call `planner_setup_page` once, with `project` set to `seed` and `seedFile` set to `seed/seed.spec.ts`, before any other browser tool.
-2. If it fails (for example the config cannot load, or the session file is missing), say so in the report's Tooling line. Then use the `playwright` MCP server (`@playwright/mcp`) with the same tool names under `mcp__playwright__`: clear `localStorage` and `sessionStorage`, open `https://qaplayground.com/bank/login`, and sign in as `standard_user`. `browser_generate_locator` is not available there; record the `data-testid` or role and name from the snapshot instead.
+2. If it fails (for example the config cannot load, or the session file is missing), say so in the report's Tooling line. Then use the `playwright` MCP server (`@playwright/mcp`) with the same tool names under `mcp__playwright__`: clear `localStorage` and `sessionStorage`, open `BASE_URL` + `LOGIN_PATH`, and sign in as the standard user (`STANDARD_USERNAME`). `browser_generate_locator` is not available there; record the `data-testid` or role and name from the snapshot instead.
 3. For another role, clear storage and sign in as that role through the login page.
 
 Use `browser_snapshot` to read pages. Take a screenshot only when layout matters.
@@ -90,7 +92,7 @@ States, roles and paths the app has around these pages that no criterion mention
 ## Rules
 
 - Record only what was observed in this run. Quote text exactly.
-- Do not submit actions that change shared or real data beyond the demo's own browser-held state. Do not run destructive actions (reset, delete, lockout). Mark them `Not observable here` instead.
+- Do not submit actions that change shared or real data beyond the app's own browser-held test state, and never on a production environment. Do not run destructive actions (reset, delete, lockout). Mark them `Not observable here` instead.
 - Do not trigger dialogs on purpose. If one opens, record its message with `browser_handle_dialog` and dismiss it.
 - Keep secrets out of the report: no tokens, passwords, or full account numbers.
 - Do not write scenarios, tests or Jira comments in this skill.

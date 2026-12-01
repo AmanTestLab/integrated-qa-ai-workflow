@@ -1,18 +1,19 @@
-import { test as base, expect } from '@playwright/test';
+import { test as framework, expect } from './framework';
 import { LoginPage } from '../pages/LoginPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { BankStateApi } from '../api/BankStateApi';
 
-type Fixtures = {
+// Project fixtures. `loginPage` is required by the framework's auth setup. Add one fixture per
+// page object or API client. Specs import `test` and `expect` from here, never from @playwright/test.
+type ProjectFixtures = {
   loginPage: LoginPage;
   forgotPasswordPage: ForgotPasswordPage;
   dashboardPage: DashboardPage;
-  bankState: BankStateApi;
+  appState: BankStateApi;
 };
 
-// Specs import `test` and `expect` from here, never from @playwright/test.
-export const test = base.extend<Fixtures>({
+export const test = framework.extend<ProjectFixtures>({
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));
   },
@@ -22,7 +23,7 @@ export const test = base.extend<Fixtures>({
   dashboardPage: async ({ page }, use) => {
     await use(new DashboardPage(page));
   },
-  bankState: async ({ page }, use) => {
+  appState: async ({ page }, use) => {
     await use(new BankStateApi(page));
   },
 });

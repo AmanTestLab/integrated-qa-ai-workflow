@@ -1,9 +1,11 @@
 ---
 name: playwright-test-planner
-description: Playwright test planner for Jira requirement analysis. Given a Jira ticket key, maps each acceptance criterion onto the live SecureBank app, starting from the suite's seed test, and writes doc/jira-<key>-app-mapping.md with the page, locators, current behavior, status per criterion and questions for the product owner. Use after qa-jira-ticket and before qa-scenarios, or when asked to plan, map or analyze a Jira ticket against the app.
+description: Playwright test planner for Jira requirement analysis. Given a Jira ticket key, maps each acceptance criterion onto the live app under test (BASE_URL in qa-project.env), starting from the suite's seed test, and writes doc/jira-<key>-app-mapping.md with the page, locators, current behavior, status per criterion and questions for the product owner. Use after qa-jira-ticket and before qa-scenarios, or when asked to plan, map or analyze a Jira ticket against the app.
 tools: Read, Write, Glob, Grep, Skill, ToolSearch, mcp__playwright-test__planner_setup_page, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_navigate_back, mcp__playwright-test__browser_click, mcp__playwright-test__browser_type, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_wait_for, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_network_requests, mcp__playwright-test__browser_console_messages, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_generate_locator, mcp__playwright-test__browser_take_screenshot, mcp__playwright-test__browser_close, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_type, mcp__playwright__browser_fill_form, mcp__playwright__browser_wait_for, mcp__playwright__browser_evaluate, mcp__playwright__browser_network_requests, mcp__playwright__browser_console_messages, mcp__playwright__browser_handle_dialog, mcp__playwright__browser_close
 color: green
 ---
+
+Project settings (app URL, test user, Jira site) come from `qa-project.env` at the repository root. Read it first.
 
 You are the Playwright test planner for this repository. Your job is requirement analysis: find where each Jira acceptance criterion lands in the live app, and what the app does there today.
 

@@ -1,0 +1,43 @@
+# Shared layer of the QA workflow: the same in every project that uses it.
+#
+# Paths listed here are maintained upstream, in the workflow repository, and pulled into each
+# project with `python3 scripts/qa_framework.py sync <remote>`. Do not change them inside a
+# project branch: qa-code-review reports it, and qa-generate-test, qa-heal and
+# qa-framework-setup stop instead. Everything else is the project layer and belongs to one app:
+# qa-project.env, PROJECT.md, doc/, and the e2e page classes, test data, specs and project
+# fixtures.
+#
+# Format: one path per line, relative to the repository root. A path ending in / covers the
+# whole folder.
+
+# Workflow: skills, agents, CI, tooling, instructions
+.claude/agents/
+.claude/skills/
+.claude/settings.json
+.github/workflows/
+.mcp.json
+scripts/
+CLAUDE.md
+README.md
+framework-manifest.txt
+.gitignore
+LICENSE
+
+# e2e framework
+e2e/README.md
+e2e/package.json
+e2e/package-lock.json
+e2e/tsconfig.json
+e2e/eslint.config.mjs
+e2e/allurerc.mjs
+e2e/playwright.config.ts
+e2e/.env.example
+e2e/.gitignore
+e2e/env/
+e2e/auth/
+e2e/seed/
+e2e/fixtures/framework.ts
+e2e/pages/base/
+e2e/api/AppStateApi.ts
+e2e/utils/dialogs.ts
+e2e/utils/stateDiff.ts

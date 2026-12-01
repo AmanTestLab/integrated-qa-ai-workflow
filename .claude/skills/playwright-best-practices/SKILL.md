@@ -3,10 +3,12 @@ name: playwright-best-practices
 description: Playwright E2E test automation standards — locator strategy, assertion patterns, test structure, POM, API mocking, auth patterns, wait strategies, and anti-patterns. Use when writing, reviewing, or debugging Playwright tests.
 ---
 
-# Playwright Test Automation Best Practices for SecureBank
+# Playwright Test Automation Best Practices
 
 ## Overview
-This document defines the testing standards, patterns, and best practices for writing Playwright E2E tests in the SecureBank project. The app under test is the SecureBank demo at https://qaplayground.com/bank/. All test automation agents and code reviewers MUST follow these guidelines.
+This document defines the testing standards, patterns, and best practices for writing Playwright E2E tests in this repository. The app under test, its URL and its test user are set in `qa-project.env` at the repository root (`PROJECT_NAME`, `BASE_URL`, `STANDARD_USERNAME`). All test automation agents and code reviewers MUST follow these guidelines.
+
+Code examples below come from the reference project (a demo bank app: login, transfers, balances). Apply the pattern, and use the current project's own pages, IDs and data.
 
 The framework is Playwright + TypeScript and lives in `e2e/`. Follow the existing layers (`fixtures/`, `pages/`, `api/`, `testData/`, `utils/`, `env/`) rather than writing ad-hoc helpers in specs.
 
@@ -16,14 +18,14 @@ The framework is Playwright + TypeScript and lives in `e2e/`. Follow the existin
 
 ### Config Reference (`e2e/playwright.config.ts`)
 - **Test directory**: `./tests`; feature specs live in `tests/features/<area>/`
-- **Base URL**: `https://qaplayground.com/bank/` (from `env/config.ts`, overridable with `BASE_URL`)
+- **Base URL**: `BASE_URL` from `qa-project.env`, read by `env/config.ts` (override it in `e2e/.env` or the environment)
 - **Timeout**: 60s per test, 10s per assertion
-- **Browser**: Chromium only (Desktop Chrome), viewport 1680x906
+- **Browser**: Chromium only (Desktop Chrome), viewport `VIEWPORT` from `qa-project.env`
 - **Projects**:
   - `setup`: `auth/auth.setup.ts` signs in once and saves `.auth/standard.json`
   - `ui`: browser specs under `features/` (excluding `features/api/`), start from the saved session
   - `api`: `features/api/*.spec.ts`, request-level, no browser session
-- **Parallel execution**: Disabled (`fullyParallel: false`, `workers: 1`). The demo's state is per browser context, so tests run one at a time.
+- **Parallel execution**: Disabled (`fullyParallel: false`, `workers: 1`). The app's state may be per browser context, so tests run one at a time.
 - **Retries**: 1 in CI, 0 locally
 - **Reporters**: list, HTML (`playwright-report/`), JUnit (`test-results/junit.xml`)
 - **Screenshots**: Only on failure. **Video** and **trace**: retained on failure.
@@ -36,7 +38,7 @@ The framework is Playwright + TypeScript and lives in `e2e/`. Follow the existin
 ### Test Title and Tag Convention
 Every title carries a scenario ID and a legend tag, and suite tags are set with the `tag` option:
 ```typescript
-test('LOGIN-001 [POS] Sign in with standard_user lands on the dashboard',
+test('LOGIN-001 [POS] Sign in with the standard user lands on the dashboard',
   { tag: ['@smoke', '@login'] },
   async ({ page, loginPage, dashboardPage }) => { /* ... */ });
 ```
@@ -65,7 +67,7 @@ Always pass a reason string that names the scenario ID.
 Always choose locators in this priority order for reliability and readability:
 
 ### Priority 1: data-testid (Most Preferred)
-SecureBank exposes `data-testid` on most controls. Use them first.
+Use `data-testid` first wherever the app exposes it (the exploration report's Test IDs section lists them).
 ```typescript
 this.username = page.getByTestId('login-username-input');
 this.submit   = page.getByTestId('login-submit-btn');
@@ -188,13 +190,13 @@ await expect(loginPage.password).toHaveAttribute('type', 'password');
 await expect(loginPage.forgotPasswordLink).toHaveAttribute('href', '/bank/forgot-password');
 ```
 
-### Balances: Use the Bank State, Not the Scraped UI
-Balances are exact because each context starts from the seed session. Read them from `localStorage` through `BankStateApi` (fixture `bankState`) instead of parsing formatted text:
+### Stored Values: Use the App State, Not the Scraped UI
+When the app keeps its data in the browser (`CLIENT_STATE_KEY`), values are exact because each context starts from the seed session. Read them from `localStorage` through `AppStateApi` (fixture `appState`) instead of parsing formatted text. Example from the reference project (add app-specific readers such as `balances()` to `AppStateApi`):
 ```typescript
 const from = SEED.accounts[0].name; // 'Everyday Checking'
-const before = await bankState.balances(USERS.standard.username);
+const before = await appState.balances(USERS.standard.username);
 // ... perform transfer ...
-const after = await bankState.balances(USERS.standard.username);
+const after = await appState.balances(USERS.standard.username);
 expect(after[from]).toBe(before[from] - 250);
 ```
 Format money through `utils/money.ts` when a UI value must be compared.
@@ -241,9 +243,9 @@ test.describe('Login', () => {
 ### Multi-Step Test with Comments
 Use `// -- Step N: Description --` blocks to separate logical steps:
 ```typescript
-test('TRANSFER-005 [POS] ...', { tag: [...] }, async ({ page, transferPage, bankState }) => {
+test('TRANSFER-005 [POS] ...', { tag: [...] }, async ({ page, transferPage, appState }) => {
   // -- Step 1: Record balances --
-  const before = await bankState.balances(USERS.standard.username);
+  const before = await appState.balances(USERS.standard.username);
 
   // -- Step 2: Choose accounts and review the transfer --
   await transferPage.open();
@@ -260,17 +262,15 @@ test('TRANSFER-005 [POS] ...', { tag: [...] }, async ({ page, transferPage, bank
 
 ## 7. API Access and Mocking
 
-### Only One Server Endpoint
-SecureBank keeps its data in the browser (`localStorage`, key `bank-app-v4`). Its only server call is the session check, `GET /api/auth/get-session`. Use the wrappers in `api/`:
-- `SessionApi` (fixture `sessionApi`) for the session endpoint, in `features/api/` specs
-- `BankStateApi` (fixture `bankState`) for reading the bank data in UI specs
+### Real Endpoints Only
+The exploration report's Network section lists the requests the app actually makes. Wrap each one in an `api/` class (for example `SessionApi`, fixture `sessionApi`) and use it in `features/api/` specs. When the app keeps its data in the browser (`CLIENT_STATE_KEY`), read it in UI specs with `AppStateApi` (fixture `appState`). In the reference project the only server call was the session check, `GET /api/auth/get-session`, and all other data lived in `localStorage`.
 
 Do not add new `request` calls in UI specs. Put them in an `api/` class.
 
 ### When to Mock
 - Testing UI behavior for specific data states that the seed cannot produce
 - Testing error and empty states that need a failing response
-- Use `page.route` only for the session endpoint; do not mock the bank data, which lives in the browser
+- Use `page.route` only for real server endpoints; do not mock data that lives in the browser
 
 ### Pattern
 ```typescript
@@ -288,16 +288,16 @@ Users and seeded values live in `testData/` and `env/config.ts`. Do not hardcode
 
 | User | Purpose |
 |------|---------|
-| `standard_user` (`USERS.standard`) | Primary tester, signed in via the setup project (display name "Alex") |
-| `standard_user` + wrong password (`USERS.wrongPassword`) | Negative sign-in |
+| Standard user, `STANDARD_USERNAME` (`USERS.standard`) | Primary tester, signed in via the setup project |
+| Standard user + wrong password (`USERS.wrongPassword`) | Negative sign-in |
 | `locked_user` (`USERS.locked`) | Locked account behavior |
 | `frozen_user` (`USERS.frozen`) | Frozen account behavior |
 | `overdraft_user` (`USERS.overdraft`) | Overdraft behavior |
 
-Credentials can be overridden with `STANDARD_USERNAME` and `STANDARD_PASSWORD` in `.env`. Defaults are the public demo accounts.
+The rows after the standard user are examples from the reference project; list the current project's roles in `testData/users.ts`. The standard user comes from `qa-project.env`; real credentials go in `e2e/.env` and CI secrets, never in the committed file.
 
 ### Unique Test Data
-Because the demo's state is per context, prefer seeded values (`SEED`) for balances and accounts. Generate unique data only when a test creates new records (for example, a new account name):
+When the app's state is per context, prefer seeded values (`SEED`) for balances and accounts. Generate unique data only when a test creates new records (for example, a new account name):
 ```typescript
 const accountName = `Test Account ${Date.now()}`;
 ```
@@ -372,7 +372,7 @@ Inside this repository, prefer the `playwright-test` server: `planner_setup_page
 | `page.waitForTimeout(N)` | Flaky, wastes time | `expect().toBeVisible()` or a readiness element |
 | `page.locator('div > span:nth-child(2)')` | Fragile CSS path | Use `data-testid` |
 | `import { test } from '@playwright/test'` in a spec | Skips fixture wiring | Import from `fixtures/` |
-| Scraping balances from formatted UI text | Breaks on formatting changes | Read via `BankStateApi` |
+| Scraping stored values from formatted UI text | Breaks on formatting changes | Read via `AppStateApi` |
 | Hardcoded credentials or balances in specs | Drifts from `testData/` and `env/` | Use `USERS` and `SEED` constants |
 | Locators or `page.getByTestId` calls in specs | Breaks the layer boundary | Put them in the page class |
 | `test.only()` left in code | Skips other tests in CI | Remove before commit |
