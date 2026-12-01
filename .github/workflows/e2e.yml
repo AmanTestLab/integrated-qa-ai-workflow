@@ -2,6 +2,11 @@ name: E2E tests
 
 # Pull requests run the smoke suite (fast gate). Pushes to main run sanity.
 # Nightly runs and manual runs cover everything; the manual run lets you pick the suite.
+#
+# Project settings (app URL, viewport, test user) come from qa-project.env, read by
+# e2e/env/config.ts. Secrets: set STANDARD_USERNAME and STANDARD_PASSWORD as repository secrets
+# when the app's test user is not public; a missing secret falls back to qa-project.env.
+# GitHub does not allow expressions in `on:`, so change `main` below if GIT_BASE_BRANCH differs.
 on:
   pull_request:
   push:
@@ -31,11 +36,16 @@ jobs:
     env:
       E2E_ENV: ci
       CI: true
+      STANDARD_USERNAME: ${{ secrets.STANDARD_USERNAME }}
+      STANDARD_PASSWORD: ${{ secrets.STANDARD_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
           # Full history, so a pull request can diff against its base branch.
           fetch-depth: 0
+
+      - name: Check project config
+        run: python3 ../scripts/qa_config.py --check
 
       - uses: actions/setup-node@v4
         with:

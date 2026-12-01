@@ -1,5 +1,6 @@
+// Framework file (see ../../framework-manifest.txt).
 // Lists the leaf paths that differ between two JSON values, for example
-// ['state.currentUsername']. Used to check which part of the bank store an action changed.
+// ['state.currentUsername']. Used to check which part of the app store an action changed.
 export function changedPaths(before: unknown, after: unknown, path = ''): string[] {
   if (JSON.stringify(before) === JSON.stringify(after)) return [];
   const bothObjects =

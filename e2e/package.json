@@ -1,8 +1,8 @@
 {
-  "name": "securebank-e2e",
+  "name": "qa-e2e",
   "version": "1.0.0",
   "private": true,
-  "description": "Playwright + TypeScript E2E and API tests for the SecureBank QA playground",
+  "description": "Playwright + TypeScript E2E and API tests for the app configured in ../qa-project.env",
   "scripts": {
     "test": "playwright test",
     "test:smoke": "playwright test --grep @smoke",

@@ -53,45 +53,45 @@ test.describe('SB-3 Login security, signed out', () => {
   test(
     'SB-3-SEC-004 [SEC] SQL-style payload in the username does not sign in',
     { tag: ['@sanity', '@login', '@security', '@SB-3'] },
-    async ({ page, loginPage, bankState }) => {
+    async ({ page, loginPage, appState }) => {
       await loginPage.goto();
 
       await loginPage.signIn(LOGIN_INPUTS.sqlPayload, LOGIN_INPUTS.sqlPayload);
 
       await expect(loginPage.errorMessage).toHaveText(MESSAGES.incorrectCredentials);
       await expect(page).toHaveURL(URL_PATTERNS.login);
-      expect(await bankState.currentUsername()).toBeNull();
+      expect(await appState.currentUsername()).toBeNull();
     },
   );
 
   test(
     'SB-3-SEC-005 [SEC] Signing in does not store the entered password in the session state',
     { tag: ['@feature', '@login', '@security', '@SB-3'] },
-    async ({ page, loginPage, dashboardPage, bankState }) => {
+    async ({ page, loginPage, dashboardPage, appState }) => {
       // The seeded users entries hold the demo passwords in plain text. The user reviewed and
       // accepted this as demo design (doc/jira-sb-3-test-scenarios.md, SB-3-SEC-005), so the
       // check is that sign-in adds only currentUsername and writes the password nowhere new.
 
       // -- Step 1: Record the seeded store before sign-in --
       await loginPage.goto();
-      await expect.poll(() => bankState.isSeeded()).toBe(true);
-      const storeBefore = await bankState.snapshot();
-      const keysBefore = await bankState.localStorageKeys();
-      const passwordPathsBefore = await bankState.storagePathsContaining(USERS.standard.password);
+      await expect.poll(() => appState.isSeeded()).toBe(true);
+      const storeBefore = await appState.snapshot();
+      const keysBefore = await appState.localStorageKeys();
+      const passwordPathsBefore = await appState.storagePathsContaining(USERS.standard.password);
 
       // -- Step 2: Sign in --
       await loginPage.signIn(USERS.standard.username, USERS.standard.password);
       await expect(page).toHaveURL(URL_PATTERNS.dashboard);
       await expect(dashboardPage.welcomeMessage).toBeVisible();
-      await expect.poll(() => bankState.currentUsername()).toBe(USERS.standard.username);
+      await expect.poll(() => appState.currentUsername()).toBe(USERS.standard.username);
 
       // -- Step 3: Only currentUsername changed, and the password is nowhere new --
-      expect(changedPaths(storeBefore, await bankState.snapshot())).toEqual(['state.currentUsername']);
-      expect(await bankState.localStorageKeys()).toEqual(keysBefore);
-      const passwordPathsAfter = await bankState.storagePathsContaining(USERS.standard.password);
+      expect(changedPaths(storeBefore, await appState.snapshot())).toEqual(['state.currentUsername']);
+      expect(await appState.localStorageKeys()).toEqual(keysBefore);
+      const passwordPathsAfter = await appState.storagePathsContaining(USERS.standard.password);
       expect(passwordPathsAfter).toEqual(passwordPathsBefore);
       expect(passwordPathsAfter.filter((path) => path.startsWith('sessionStorage'))).toEqual([]);
-      expect(await bankState.cookiesContain(USERS.standard.password)).toBe(false);
+      expect(await appState.cookiesContain(USERS.standard.password)).toBe(false);
     },
   );
 });

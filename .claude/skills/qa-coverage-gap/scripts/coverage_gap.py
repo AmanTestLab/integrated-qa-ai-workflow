@@ -10,7 +10,9 @@ Writes:
   doc/<project>-coverage-gap-YYYY-MM-DD-HHMM.md
 
 Standard library only. Usage (from anywhere):
-  python3 coverage_gap.py [--project securebank] [--root <repo>] [--report <html>]
+  python3 coverage_gap.py [--project <slug>] [--root <repo>] [--report <html>]
+
+--project and --title default to PROJECT_SLUG and PROJECT_NAME in qa-project.env.
 """
 import argparse
 import base64
@@ -22,6 +24,10 @@ import zipfile
 from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
+
+# Project settings (qa-project.env) through scripts/qa_config.py at the repository root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
+import qa_config  # noqa: E402
 
 ID = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+"
 ROW_RE = re.compile(rf"^\|\s*({ID})\s*\|\s*(P[1-3])\s*\|\s*([^|]+?)\s*\|\s*(.+?)\s*\|", re.M)
@@ -136,14 +142,19 @@ def md_escape(s):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--project", default="securebank")
-    ap.add_argument("--title", default="SecureBank", help="name used in the report heading")
+    ap.add_argument("--project", default=qa_config.get("PROJECT_SLUG", "app"),
+                    help="doc file prefix (default: PROJECT_SLUG in qa-project.env)")
+    ap.add_argument("--title", default=None,
+                    help="name used in the report heading (default: PROJECT_NAME, or 'Jira <KEY>' for jira-<key>)")
     ap.add_argument("--root", help="repo root (default: inferred from this script's location)")
     ap.add_argument("--scenarios", help="scenarios markdown (default: doc/<project>-test-scenarios.md)")
     ap.add_argument("--specs", help="spec directory (default: e2e/tests)")
     ap.add_argument("--report", help="Playwright HTML report (default: e2e/playwright-report/index.html)")
     ap.add_argument("--out-dir", help="output directory (default: doc)")
     args = ap.parse_args()
+    if args.title is None:
+        m = re.fullmatch(r"jira-([a-z][a-z0-9]*-\d+)", args.project)
+        args.title = f"Jira {m.group(1).upper()}" if m else qa_config.get("PROJECT_NAME", args.project)
 
     root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[4]
     scen_path = Path(args.scenarios) if args.scenarios else root / "doc" / f"{args.project}-test-scenarios.md"

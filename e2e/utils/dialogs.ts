@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 
+// Framework file (see ../../framework-manifest.txt).
 // Records the message of any dialog the page opens and dismisses it, so a security check can
 // assert that no dialog appeared. Tests never open dialogs on purpose.
 export function recordDialogs(page: Page): string[] {

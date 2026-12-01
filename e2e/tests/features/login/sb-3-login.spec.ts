@@ -216,13 +216,13 @@ test.describe('SB-3 Login, signed out', () => {
   test(
     'SB-3-LOGIN-017 [NEG] Locked user cannot sign in',
     { tag: ['@sanity', '@login', '@security', '@SB-3'] },
-    async ({ page, loginPage, bankState }) => {
+    async ({ page, loginPage, appState }) => {
       await loginPage.signIn(USERS.locked.username, USERS.locked.password);
 
       await expect(loginPage.errorBanner).toBeVisible();
       await expect(loginPage.errorMessage).toHaveText(MESSAGES.accountSuspended);
       await expect(page).toHaveURL(URL_PATTERNS.login);
-      expect(await bankState.currentUsername()).toBeNull();
+      expect(await appState.currentUsername()).toBeNull();
     },
   );
 

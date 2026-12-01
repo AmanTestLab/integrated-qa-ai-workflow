@@ -1,9 +1,11 @@
 ---
 name: qa-code-review
-description: Review the SecureBank Playwright + TypeScript e2e code as an SDET Lead or QA manager. Checks framework standards (layers, page objects, fixtures, tags, titles), readable method and test names, magic values, fixed waits (sleeps must carry a justifying comment), selector and assertion quality, and test isolation. Runs typecheck and lint, then reports findings ranked by severity with file and line references. Use before merging automation, or when asked to review, audit or check the code against standards.
+description: Review the Playwright + TypeScript e2e code as an SDET Lead or QA manager. Checks framework standards (layers, page objects, fixtures, tags, titles), readable method and test names, magic values, fixed waits (sleeps must carry a justifying comment), selector and assertion quality, and test isolation. Runs typecheck and lint, then reports findings ranked by severity with file and line references. Use before merging automation, or when asked to review, audit or check the code against standards.
 ---
 
 # qa-code-review
+
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
 
 Review the automation as a SDET Lead or QA manager would before it reaches CI: is it correct, is it maintainable by someone who did not write it, and does it follow the framework's own rules? Report what is wrong and where. Do not rewrite code unless asked.
 
@@ -16,11 +18,11 @@ Read these first. They define the standard:
 3. `e2e/playwright.config.ts`: projects, `testMatch`, retries, workers.
 4. `e2e/eslint.config.mjs` and `e2e/tsconfig.json`: enforced lint and type rules.
 
-Then review the code under `e2e/` (excluding `scripts/capture/`, which is out of scope, and `seed/seed.spec.ts`, the Playwright agents' setup-only seed, which by design has no scenario ID, suite tag or assertion, and generated folders `node_modules`, `playwright-report`, `test-results`, `.auth`).
+Then review the code under `e2e/`, project layer and shared layer (excluding `scripts/capture/`, which is out of scope, and `seed/seed.spec.ts`, the Playwright agents' setup-only seed, which by design has no scenario ID, suite tag or assertion, and generated folders `node_modules`, `playwright-report`, `test-results`, `.auth`).
 
 ## Procedure
 
-1. **Run the static checks** from `e2e/`: `npm run typecheck` and `npm run lint`. Record the output. Failures are findings.
+1. **Run the static checks** from `e2e/`: `npm run typecheck` and `npm run lint`. From the repository root: `python3 scripts/qa_framework.py verify` and `python3 scripts/qa_framework.py changed` (shared-layer files changed on this branch against `GIT_BASE_BRANCH`). Record the output. Failures are findings (rule 9).
 2. **Run the mechanical scans**, then read each flagged line in context. A grep hit is a lead, not a finding, until you have read it.
    - Fixed waits: `waitForTimeout`, `setTimeout`, `sleep(`.
    - `any` types, `@ts-ignore`, `@ts-expect-error`.
@@ -47,7 +49,7 @@ Then review the code under `e2e/` (excluding `scripts/capture/`, which is out of
 - New test data is in `testData/`, not inline.
 - API checks use the `api` project and the API fixtures, not a browser page.
 - Each test has exactly one suite tag and a module tag. `@mutating` and `@defect-check` are used where they apply.
-- Titles carry the scenario ID and legend tag. The ID must exist in `doc/securebank-test-scenarios.md` or in one `doc/jira-<key>-test-scenarios.md`. A test title with no traceable ID is a finding. A test whose ID comes from a Jira file must also carry that ticket's tag (for example `@SB-123`).
+- Titles carry the scenario ID and legend tag. The ID must exist in `doc/<PROJECT_SLUG>-test-scenarios.md` or in one `doc/jira-<key>-test-scenarios.md`. A test title with no traceable ID is a finding. A test whose ID comes from a Jira file must also carry that ticket's tag (for example `@ABC-123`).
 - Defect checks use `test.fail(...)` with a message naming the defect ID, and the test is tagged `@defect-check`.
 - No `test.only`, `test.skip` without a reason, or `fixme` left in committed code.
 - Dependencies point downward: tests use fixtures, fixtures use pages and APIs, pages use utils and test data. A page importing a spec, or a util importing a page, is a finding.
@@ -106,6 +108,15 @@ A magic value is a number, date, amount, ID, message text or URL in a test or pa
 - Flag duplicate coverage: two tests asserting the same rule at the same layer.
 - Flag a UI check that the strategy assigns to the API layer, when that is clear from the scenarios document.
 - Flag dead code: unused imports, unused fixtures, unused page methods.
+
+### 9. Framework integrity
+
+The shared layer (every path in `framework-manifest.txt`) is maintained in the workflow repository and synced into projects. A project branch must not change it.
+
+- `qa_framework.py verify` failing is a `Blocker`: the setup or seed project cannot rely on the project adapters (`LoginPage.goto()` and `signIn()`, `fixtures/index.ts` extending `./framework` with `loginPage`, `USERS` and `SESSION_USERS`).
+- Each file listed by `qa_framework.py changed` is a `Major` finding titled "Shared-layer change in a project branch", with the fix "move this change to the workflow repository and pull it with `qa_framework.py sync`". Exception: a branch whose commits are a framework sync (`chore(framework): sync ...`) or that is in the workflow repository itself; report those as a `Note`.
+- A project file that copies shared code instead of importing it (a second sign-in setup, a fixture that re-creates `appState`, a page that re-implements `BasePage`) is a `Minor` finding.
+- A spec or page that depends on a shared file's internals (imports from `auth/auth.setup.ts`, reads `.auth/` directly) is a `Major` finding.
 
 ## Severity
 

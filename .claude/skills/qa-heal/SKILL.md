@@ -1,9 +1,11 @@
 ---
 name: qa-heal
-description: Diagnose and repair failing SecureBank Playwright tests after a run, using the HTML report, JUnit file, traces and error-context.md, and the Playwright MCP browser to reproduce a failure live when it is available. Works for SecureBank and Jira-ticket tests. Classifies each failure (locator, data, timing, environment, app defect, unclear), applies the smallest justified fix, re-runs only the failing tests, and writes a heal report under doc/. When every failure is fixed and the final run is green, commits the fixes on a branch and opens a pull request. Use when tests fail in a run or in CI, or when asked to heal, repair or triage failing tests. Not for generating new tests (use qa-generate-test).
+description: Diagnose and repair failing Playwright tests in the e2e suite after a run, using the HTML report, JUnit file, traces and error-context.md, and the Playwright MCP browser to reproduce a failure live when it is available. Works for app-level and Jira-ticket tests. Classifies each failure (locator, data, timing, environment, app defect, unclear), applies the smallest justified fix, re-runs only the failing tests, and writes a heal report under doc/. When every failure is fixed and the final run is green, commits the fixes on a branch and opens a pull request. Use when tests fail in a run or in CI, or when asked to heal, repair or triage failing tests. Not for generating new tests (use qa-generate-test).
 ---
 
 # qa-heal
+
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
 
 Take tests that already exist and are failing, find out why, and either fix the test or report a defect. The goal is a green suite that still means something: a healed test must keep checking the same behavior.
 
@@ -12,8 +14,8 @@ Take tests that already exist and are failing, find out why, and either fix the 
 1. The failing tests: from the user, from the last run output, or from `e2e/test-results/junit.xml` and `e2e/playwright-report/index.html`. If none is given, run `npx playwright test` from `e2e/` (or only the suite the user names) and use that result.
 2. Evidence per failure, in `e2e/test-results/<test-folder>/`: `error-context.md` (error and page snapshot), `trace.zip` (`npx playwright show-trace`), screenshot, video.
 3. The standard to heal toward: the scenarios file that holds the failing test's ID (its expected result), `e2e/README.md`, `CLAUDE.md`, and the `playwright-best-practices` skill. Find the file by ID:
-   - An ID that starts with a ticket key (for example `SB-123-LOGIN-001`), or that appears in `doc/jira-<key>-test-scenarios.md`, belongs to that Jira source. Its `<source>` is `jira-<key>`.
-   - Otherwise the source is `securebank` and the file is `doc/securebank-test-scenarios.md`.
+   - An ID that starts with a ticket key (for example `ABC-123-LOGIN-001`), or that appears in `doc/jira-<key>-test-scenarios.md`, belongs to that Jira source. Its `<source>` is `jira-<key>`.
+   - Otherwise the source is `<PROJECT_SLUG>` and the file is `doc/<PROJECT_SLUG>-test-scenarios.md`.
    - If the failures span several sources, heal each against its own file and write one report per source.
 4. The code layers: `e2e/pages/`, `e2e/fixtures/`, `e2e/testData/`, `e2e/utils/`, `e2e/api/`.
 
@@ -27,7 +29,7 @@ Take tests that already exist and are failing, find out why, and either fix the 
      - Only diagnose with the debugger. Do not edit the test while it is paused, and apply fixes through steps 5 to 7 below.
      - If the `playwright-test` server is not available, use the `playwright` server (`mcp__playwright__` tools): clear storage, sign in as the test's user, and repeat the test's steps up to the failing line.
    - For a locator failure, find the element in `browser_snapshot` and list the page's test IDs with `() => [...document.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))`. A renamed `data-testid` shows up here.
-   - For a test-data failure, read the live value from the snapshot or from the bank state (`localStorage` key `bank-app-v4`) before changing `testData/`.
+   - For a test-data failure, read the live value from the snapshot or from the app state (`localStorage` key `CLIENT_STATE_KEY`, when set) before changing `testData/`.
    - Record what the live check showed in the report's Evidence line, then close the browser.
 4. **Classify** each failure:
 
@@ -41,11 +43,11 @@ Take tests that already exist and are failing, find out why, and either fix the 
 | App defect | The app clearly contradicts the scenario's expected result | Do not change the expectation. Report it as a defect candidate (see below). |
 | Unclear | Evidence does not settle app vs test | Stop for this test and ask a human. |
 
-5. **Apply the smallest fix** that the evidence supports, in the layer that owns it: locators in `pages/`, data in `testData/`, helpers in `utils/`, logic in the spec only when nothing else fits.
+5. **Apply the smallest fix** that the evidence supports, in the layer that owns it: locators in `pages/`, data in `testData/`, helpers in `utils/`, logic in the spec only when nothing else fits. Never edit a shared-layer file (a path in `framework-manifest.txt`, such as `pages/base/`, `auth/`, `env/`, `fixtures/framework.ts`). If the fix needs one, classify the failure as Needs a human and report the framework change. If the setup project fails because the app's sign-in changed, that is `qa-framework-setup`, not a heal.
 6. **Check statically** from `e2e/`: `npm run typecheck` and `npx eslint <changed files>`.
 7. **Re-run only the healed tests** with `--grep`. Then run the whole feature folder once.
 8. **Loop** at most 3 attempts per test. Each attempt must change something specific and be justified by new evidence. Stop earlier on "Unclear" or "Environment".
-9. **Write the heal report** to `doc/<source>-heal-YYYY-MM-DD-HHMM.md` (new file per run), for example `doc/securebank-heal-2026-11-29-1015.md` or `doc/jira-sb-123-heal-2026-11-29-1015.md`.
+9. **Write the heal report** to `doc/<source>-heal-YYYY-MM-DD-HHMM.md` (new file per run), for example `doc/<PROJECT_SLUG>-heal-2026-11-29-1015.md` or `doc/jira-abc-123-heal-2026-11-29-1015.md`.
 10. **Commit and open a pull request** (Step 10 below), only when the gate in that step holds.
 
 ## Step 10: commit and open a pull request (only when the failures are fixed and the run is green)
@@ -64,11 +66,11 @@ Then run a stability check on the healed spec files, from `e2e/`: `npx playwrigh
 If the caller says not to commit or push (the `qa-heal.yml` CI workflow does, because it commits and opens the draft PR itself), skip the rest of this step and finish with the report.
 
 1. **Scope the change.** Run `git status --short` from the repository root. Stage only the files this run changed: the healed spec files, the page classes, `testData/`, `utils/` or `api/` files the fixes touched, and the heal report. Do not stage changes that were already in the working tree before this run. If you cannot tell whether a file belongs to this run, leave it unstaged and list it in the report.
-2. **Branch.** If the current branch is `main`, create one named `fix/<area>-heal` (for example `fix/login-heal`). If the branch is already a feature branch, use it. Never commit to `main`.
+2. **Branch.** If the current branch is `GIT_BASE_BRANCH`, create one named `fix/<area>-heal` (for example `fix/login-heal`). If the branch is already a feature branch, use it. Never commit to `GIT_BASE_BRANCH`.
 3. **Commit.** Use the subject `fix(e2e): heal <area> tests` and a body that lists the healed scenario IDs and the category of each fix. End the message with this line:
    `Generated by the qa-heal skill.`
 4. **Push.** Run `git push -u origin <branch>`. If the push fails, report the error and stop. Never force-push.
-5. **Open the PR.** First run `gh pr view <branch> --json url`. If a pull request is already open for the branch (for example one that `qa-generate-test` opened), the push has updated it. Do not open a second one; use its URL. Otherwise run `gh pr create --base main --head <branch>` with the title `fix(e2e): heal <area> tests (<IDs>)`. If `.github/PULL_REQUEST_TEMPLATE.md` or a `.github/PULL_REQUEST_TEMPLATE/` folder exists, structure the body from it. Otherwise use these sections, copied from the heal report:
+5. **Open the PR.** First run `gh pr view <branch> --json url`. If a pull request is already open for the branch (for example one that `qa-generate-test` opened), the push has updated it. Do not open a second one; use its URL. Otherwise run `gh pr create --base <GIT_BASE_BRANCH> --head <branch>` with the title `fix(e2e): heal <area> tests (<IDs>)`. If `.github/PULL_REQUEST_TEMPLATE.md` or a `.github/PULL_REQUEST_TEMPLATE/` folder exists, structure the body from it. Otherwise use these sections, copied from the heal report:
    - **Healed:** each ID, its category, and the file changed.
    - **Why the checks are still equivalent:** one line per fix.
    - **Final run:** passed, failed and `test.fail` counts from the actual output.
@@ -88,7 +90,7 @@ If the caller says not to commit or push (the `qa-heal.yml` CI workflow does, be
 - For an app defect: keep the correct expectation, tag the test `@defect-check`, wrap the assertion in `test.fail(true, '<ID>: <what is wrong>')`, and list it in the report as needing human confirmation. Do not edit `doc/` scenarios; propose the status change to `Defect candidate` in the report.
 - Do not change tests that pass. Do not refactor beyond the fix.
 - No real credentials; use only `testData/users.ts`.
-- Commit and push only in Step 10, and only when the gate there holds. Never commit to `main`, never force-push, and never merge the pull request. Otherwise leave the changes uncommitted for a human to review. If running in CI, open the pull request from the feature branch, never push to `main`.
+- Commit and push only in Step 10, and only when the gate there holds. Never commit to `GIT_BASE_BRANCH`, never force-push, and never merge the pull request. Otherwise leave the changes uncommitted for a human to review. If running in CI, open the pull request from the feature branch, never push to `GIT_BASE_BRANCH`.
 
 ## Heal report format
 

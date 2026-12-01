@@ -1,19 +1,21 @@
 ---
 name: qa-verify
-description: Confirm the expected results of Verify scenarios against the live SecureBank app with the Playwright MCP browser, and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the SecureBank scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
+description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright MCP browser, and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
 ---
 
 # qa-verify
+
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
 
 Turn `Verify` scenarios into scenarios that can be automated. Each one is run in the live app and its expected result is confirmed, corrected, or flagged. Nothing becomes `Ready` without being observed in this run.
 
 ## Inputs
 
-The source is the SecureBank app (the default) or a Jira ticket key such as `SB-123`. Below, `<source>` is `securebank` or `jira-<key>`, with the key in lowercase.
+The source is the app in `qa-project.env` (the default) or a Jira ticket key such as `ABC-123`. Below, `<source>` is `<PROJECT_SLUG>` or `jira-<key>`, with the key in lowercase.
 
 1. Scenarios: `doc/<source>-test-scenarios.md`.
 2. Strategy: `doc/<source>-test-strategy.md`, if it exists. It names the `Explore first` scenarios.
-3. App facts: `doc/securebank-exploration.md`, especially the Test data, Test IDs, Network and Client storage sections. For a Jira source, also read `doc/jira-<key>-context.md` for the ticket's values.
+3. App facts: `doc/<PROJECT_SLUG>-exploration.md`, especially the Test data, Test IDs, Network and Client storage sections. For a Jira source, also read `doc/jira-<key>-context.md` for the ticket's values.
 4. Test users: `e2e/testData/users.ts`, or the exploration report's Test data section. Use only published test users.
 
 Optional: a module or a list of IDs to verify. Without one, verify every scenario selected below.
@@ -35,7 +37,7 @@ Prefer the `playwright-test` MCP server (the Playwright test agents' server). It
 
 `select:mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
 
-Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts` before the first scenario. For `standard_user`, call it again to return to the seed state between scenarios.
+Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts` before the first scenario. For the standard user (`STANDARD_USERNAME`), call it again to return to the seed state between scenarios.
 
 If that server is not available or setup fails (for example the e2e config cannot load), use the `playwright` server (`@playwright/mcp`): the same tool names under `mcp__playwright__`, plus `mcp__playwright__browser_fill_form`. Start each scenario by clearing storage and signing in through the login page. Record which server was used in the report.
 
@@ -55,14 +57,14 @@ If neither server is available, stop and say so. Do not fall back to guessing ex
 Useful `browser_evaluate` functions:
 
 - Reset to the seed state: `() => { localStorage.clear(); sessionStorage.clear(); }`, then navigate to the login page and sign in again.
-- Read the bank state's top-level shape: `() => Object.keys(JSON.parse(localStorage.getItem('bank-app-v4') || '{}'))`.
+- Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `() => Object.keys(JSON.parse(localStorage.getItem('<CLIENT_STATE_KEY>') || '{}'))`.
 - Count matches for a test ID: `() => document.querySelectorAll('[data-testid="<id>"]').length`.
 
 ## Procedure
 
 For each page group:
 
-1. **Start from the seed state.** For `standard_user`, run `planner_setup_page` (or, on the fallback server, clear storage and sign in). For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
+1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), run `planner_setup_page` (or, on the fallback server, clear storage and sign in). For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
 2. **Run the scenario's steps** as written. Use the snapshot refs. Prefer elements that carry a `data-testid`.
 3. **Observe** right after the action:
    - Visible result: the exact text from a fresh snapshot, and where it appears.

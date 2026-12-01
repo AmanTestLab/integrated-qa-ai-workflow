@@ -5,20 +5,22 @@ description: Walk through a web application with the Playwright MCP browser and 
 
 # qa-explore
 
+Project settings come from `qa-project.env` at the repository root. Read it before anything else (`python3 scripts/qa_config.py` prints it, with secrets masked). Names in capitals in this skill, such as `PROJECT_SLUG`, `BASE_URL` or `JIRA_PROJECT_KEY`, are its keys, and `<PROJECT_SLUG>` in a path means that key's value.
+
 Explore a web application as a QA engineer would. Produce a report that a scenario writer and an automation engineer can use without re-visiting the app.
 
 ## Inputs
 
 - Start URL, held in `START_URL`:
   1. If the user provides a URL, use it.
-  2. Otherwise use `https://qaplayground.com/bank/login`.
+  2. Otherwise use `BASE_URL` + `LOGIN_PATH`.
 
   Record it in the report's "Start URL" field.
-- Credentials: only those the app publishes or the user supplies in chat. Never invent credentials.
+- Credentials: the standard user from the config (`STANDARD_USERNAME`, `STANDARD_PASSWORD`, which may be set in `e2e/.env` instead), plus any the app publishes or the user supplies in chat. Never invent credentials, and never copy a password into the report.
 
 ## Browser: Playwright MCP
 
-Use the Playwright MCP server. It runs the same browser engine as the test suite, in an isolated in-memory profile, at the suite's viewport (1680x906, set in `.mcp.json`). Load the tools in one ToolSearch call:
+Use the Playwright MCP server. It runs the same browser engine as the test suite, in an isolated in-memory profile, at the suite's viewport (`VIEWPORT`, written into `.mcp.json` by `scripts/qa_config.py --sync-mcp`). Load the tools in one ToolSearch call:
 
 `select:mcp__playwright__browser_navigate,mcp__playwright__browser_navigate_back,mcp__playwright__browser_snapshot,mcp__playwright__browser_click,mcp__playwright__browser_type,mcp__playwright__browser_fill_form,mcp__playwright__browser_select_option,mcp__playwright__browser_press_key,mcp__playwright__browser_hover,mcp__playwright__browser_wait_for,mcp__playwright__browser_network_requests,mcp__playwright__browser_console_messages,mcp__playwright__browser_evaluate,mcp__playwright__browser_handle_dialog,mcp__playwright__browser_emulate_media,mcp__playwright__browser_resize,mcp__playwright__browser_take_screenshot,mcp__playwright__browser_tabs,mcp__playwright__browser_close`
 
@@ -34,7 +36,7 @@ Use Claude in Chrome only if the user asks for it, or Playwright MCP is not avai
 | Test IDs, storage, counts | `browser_evaluate` |
 | A dialog | `browser_handle_dialog`: record the message, then dismiss it |
 | Dark mode, reduced motion | `browser_emulate_media` |
-| Narrow layouts | `browser_resize`, then restore 1680x906 |
+| Narrow layouts | `browser_resize`, then restore `VIEWPORT` |
 | Layout questions only | `browser_take_screenshot` |
 
 Useful `browser_evaluate` functions:
@@ -72,7 +74,7 @@ Useful `browser_evaluate` functions:
 
 ## Report template
 
-Save as `doc/<app-slug>-exploration.md`:
+Save as `doc/<PROJECT_SLUG>-exploration.md`:
 
 ```markdown
 # <App name> - Exploration Report
