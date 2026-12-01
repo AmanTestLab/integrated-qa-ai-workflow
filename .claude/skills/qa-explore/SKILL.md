@@ -63,7 +63,7 @@ Useful `browser_evaluate` functions:
    - Tables: columns, row count, pagination, filters, sorting, empty states.
    - Lists and badges: counts, statuses, units.
    - Test IDs: the list from `browser_evaluate`. Note controls that have none.
-6. **Capture network traffic.** After each main action (sign-in, submit, filter, paginate), call `browser_network_requests`. Record method, path and status for requests to the app's own origin. Ignore static assets and third-party requests. If an action makes no request, record "client-side only". This decides which checks can run at the API layer.
+6. **Capture network traffic.** After each main action (sign-in, submit, filter, paginate), call `browser_network_requests` with `static: false`. The first call shows the app's API paths; after that, pass a `filter` for them (for example `/api/`) so analytics and route prefetches stay out of the output. Record method, path and status for requests to the app's own origin. Ignore static assets and third-party requests. If an action makes no request, record "client-side only". This decides which checks can run at the API layer.
 7. **Capture client storage.** Record the storage keys and the shape of each app value (keys and types, not values). Note which actions change which keys.
 8. **Capture console output.** Call `browser_console_messages` on each page. Record errors and warnings.
 9. **Capture data.** Record the values shown (balances, dates, statuses) and whether they agree across pages, such as totals that should match their parts.

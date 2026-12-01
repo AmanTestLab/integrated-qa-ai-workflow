@@ -1,6 +1,7 @@
 ---
 name: qa-jira-ticket
 description: Read a Jira ticket (summary, description, comments, and linked Confluence pages) through the Atlassian MCP and write a requirements context report under doc/. Use before qa-scenarios when the test basis is a Jira story, bug or task, or when asked to pull ticket details for test design.
+model: sonnet
 ---
 
 # qa-jira-ticket
@@ -20,7 +21,7 @@ Gather everything a tester needs from a Jira ticket and save it as a context rep
 
 ## Procedure
 
-1. **Resolve the site.** Call `mcp__jira__getAccessibleAtlassianResources` and take the `cloudId` of the site whose URL matches `JIRA_SITE`. If none matches, stop and list the sites returned. Reuse it for every later call in this run.
+1. **Resolve the site.** Pass `JIRA_SITE` as the `cloudId` of every Jira call. Only if a call rejects it, call `mcp__jira__getAccessibleAtlassianResources` and use the `cloudId` of the site whose URL matches `JIRA_SITE`. Otherwise call `mcp__jira__getAccessibleAtlassianResources` and take the `cloudId` of the site whose URL matches `JIRA_SITE`. If none matches, stop and list the sites returned. Reuse it for every later call in this run.
 2. **Fetch the issue.** Call `mcp__jira__getJiraIssue` with `fields` set to `["summary","description","status","issuetype","priority","labels","components","assignee","reporter","created","updated","comment","issuelinks","attachment"]` and `responseContentFormat` set to `markdown`.
    - Read every comment, not just the last one. Note the author and date for each.
    - Record linked issues (`issuelinks`) and attachment names. Do not download attachments.

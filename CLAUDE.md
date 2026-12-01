@@ -59,7 +59,7 @@ Naming: `<source>` is `<PROJECT_SLUG>` for the app, or `jira-<key>` for a ticket
 
 Approval stops: a human approves the scenarios, the strategy, the verification status changes, every defect candidate, every heal pull request, and any Jira gap tickets before they are created. Never confirm a defect automatically.
 
-`Verify` scenarios are not automated until `qa-verify` has observed them in the live app. `qa-strategy` marks them `Explore first` and is re-run for the changed IDs after verification.
+`Verify` scenarios are not automated until `qa-verify` has observed them in the live app. For a Jira ticket, `qa-verify` runs right after `qa-scenarios`, before `qa-strategy`, so the strategy is written once. For the app, `qa-strategy` marks them `Explore first` and is re-run for the changed IDs after verification.
 
 ## Browser
 
@@ -70,8 +70,18 @@ Approval stops: a human approves the scenarios, the strategy, the verification s
 - The `seed` project runs one setup-only test with no scenario ID or assertion. It is excluded from code review and coverage.
 - Use Claude in Chrome only when the user asks for it. It runs in the user's own browser with their sign-ins.
 - The `browser-use` plugin is turned off in `.claude/settings.json`. Do not turn it back on for this workflow.
-- Start each check from the seed state: on `playwright-test`, call `planner_setup_page` with project `seed` and seed file `seed/seed.spec.ts`. On the fallback server, or for a role other than the standard user (`STANDARD_USERNAME`), clear `localStorage` and `sessionStorage`, then sign in with a published test user.
+- Start each check from the seed state: on `playwright-test`, call `planner_setup_page` with project `seed` and seed file `seed/seed.spec.ts` once per session. It prints the whole page, so between scenarios restore a copy of the `CLIENT_STATE_KEY` value saved right after it, instead of calling it again (see `qa-verify`). On the fallback server, or for a role other than the standard user (`STANDARD_USERNAME`), clear `localStorage` and `sessionStorage`, then sign in with a published test user.
 - CI has no MCP browser. Skills that use it skip the live step there and rely on traces and `error-context.md`.
+
+## Token budget
+
+The stages hand off through the files in `doc/`, never through the chat, so a stage does not need the conversation before it.
+
+- Run each stage in a fresh session: `/clear`, then name the stage and the source (for example `qa-strategy SB-5`). In one long session, run `/compact` at each approval stop. Every skill reads its inputs from `doc/` and the code.
+- Keep browser output small: read values with one `browser_evaluate` instead of new full-page snapshots, snapshot a region with `target`, filter `browser_network_requests` to the app's requests, and do not reopen the snapshot files that actions link to. The browser skills spell this out.
+- Jira: pass `JIRA_SITE` as the `cloudId`, and set the `JIRA_TRANSITION_*` IDs in `qa-project.env` so a status move is one call.
+- Models: `qa-jira-ticket`, `qa-strategy` and `qa-coverage-gap` follow fixed rules and run on `sonnet` (set in their frontmatter). Scenario design, app mapping, verification, test generation, healing and code review use the session's model.
+- Documents: scenarios files link to the shared legend (`.claude/skills/qa-scenarios/legend.md`) instead of copying it, and the strategy keeps one decisions table instead of per-suite tables.
 
 ## Commands
 
@@ -151,7 +161,7 @@ App facts come from the exploration report (`doc/<PROJECT_SLUG>-exploration.md`)
 - The workflow writes to Jira in these places only:
   - `qa-scenarios`, after the scenarios are approved: one comment with the scenario titles, and a move to `JIRA_STATUS_SCENARIOS_WRITTEN`.
   - `qa-generate-test`: a move to `JIRA_STATUS_AUTOMATION_STARTED` before generating; after the pull request, one comment with its link and a move to `JIRA_STATUS_AUTOMATION_REVIEW` if that transition exists.
-  A blank status key skips that move.
+  A blank status key skips that move. When the matching `JIRA_TRANSITION_*` ID is set, the skill moves the ticket with it directly and checks the status it lands in.
   - `qa-coverage-gap`: one labelled `JIRA_GAP_ISSUE_TYPE` ticket per module with gaps (`qa-coverage-gap`, `qa-source-<source>`, `qa-module-<module>`), after approval. It comments on an open ticket with the same labels instead of creating a duplicate.
 - The Atlassian MCP connection uses the deprecated v1 endpoint, which is removed on 2027-03-01. Replace the connector with `https://mcp.atlassian.com/v2/mcp`.
 

@@ -87,6 +87,9 @@ def check():
         p.strip() for p in cfg.get("JIRA_READ_ONLY_PROJECTS", "").split(",")
     ]:
         problems.append("JIRA_PROJECT_KEY is listed in JIRA_READ_ONLY_PROJECTS")
+    for key in ("JIRA_TRANSITION_SCENARIOS_WRITTEN", "JIRA_TRANSITION_AUTOMATION_STARTED", "JIRA_TRANSITION_AUTOMATION_REVIEW"):
+        if cfg.get(key) and not cfg[key].isdigit():
+            problems.append(f"{key} must be a numeric Jira transition ID, or blank")
     vp = mcp_viewport()
     if vp is not None and cfg.get("VIEWPORT") and vp != cfg["VIEWPORT"]:
         problems.append(f".mcp.json viewport is {vp}, config is {cfg['VIEWPORT']} (run --sync-mcp)")

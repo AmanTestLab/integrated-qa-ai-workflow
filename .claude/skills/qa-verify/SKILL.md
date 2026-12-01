@@ -37,7 +37,7 @@ Prefer the `playwright-test` MCP server (the Playwright test agents' server). It
 
 `select:mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
 
-Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts` before the first scenario. For the standard user (`STANDARD_USERNAME`), call it again to return to the seed state between scenarios.
+Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts` once, before the first scenario. It prints the whole page, so do not call it again to reset. When `CLIENT_STATE_KEY` is set, save the seed state right after it: `() => sessionStorage.setItem('qa-seed-backup', localStorage.getItem('<CLIENT_STATE_KEY>'))`. To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, restore it with `() => localStorage.setItem('<CLIENT_STATE_KEY>', sessionStorage.getItem('qa-seed-backup'))` and navigate to the scenario's start page. Call `planner_setup_page` again only when there is no `CLIENT_STATE_KEY`, or after a scenario signed in as another role.
 
 If that server is not available or setup fails (for example the e2e config cannot load), use the `playwright` server (`@playwright/mcp`): the same tool names under `mcp__playwright__`, plus `mcp__playwright__browser_fill_form`. Start each scenario by clearing storage and signing in through the login page. Record which server was used in the report.
 
@@ -48,7 +48,7 @@ If neither server is available, stop and say so. Do not fall back to guessing ex
 | Page structure, element refs, exact visible text | `browser_snapshot` |
 | Act on an element | `browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key` (use the `ref` from the latest snapshot) |
 | Wait for a result | `browser_wait_for` with the text that should appear or disappear. Never a fixed time. |
-| Requests the action made | `browser_network_requests` |
+| Requests the action made | `browser_network_requests` with `static: false` and a `filter` for the app's requests |
 | JavaScript errors and warnings | `browser_console_messages` |
 | Client state, test IDs, counts | `browser_evaluate` |
 | A dialog that opens | `browser_handle_dialog`: record its message, then dismiss it. Never accept a destructive dialog. |
@@ -60,11 +60,21 @@ Useful `browser_evaluate` functions:
 - Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `() => Object.keys(JSON.parse(localStorage.getItem('<CLIENT_STATE_KEY>') || '{}'))`.
 - Count matches for a test ID: `() => document.querySelectorAll('[data-testid="<id>"]').length`.
 
+### Keep tool output small
+
+Browser output is the largest cost of this skill. These rules cut it without losing evidence:
+
+- Read values with one `browser_evaluate` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new full-page `browser_snapshot`. Batch several reads, or several clicks on links that only navigate, into one call.
+- When refs are needed, snapshot only the region: `browser_snapshot` with `target` set to the page's root test ID. Take a full-page snapshot once per new page.
+- Actions return a link to a snapshot file. Do not open it unless the next step needs its refs.
+- Call `browser_network_requests` with `static: false` and a `filter` for the app's own requests (for example `/api/`). Leave out analytics and route prefetches.
+- Call `browser_console_messages` with `level: "error"` (or `"warning"` when warnings matter).
+
 ## Procedure
 
 For each page group:
 
-1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), run `planner_setup_page` (or, on the fallback server, clear storage and sign in). For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
+1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), restore the saved seed state as described under Browser (on the fallback server, clear storage and sign in). For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
 2. **Run the scenario's steps** as written. Use the snapshot refs. Prefer elements that carry a `data-testid`.
 3. **Observe** right after the action:
    - Visible result: the exact text from a fresh snapshot, and where it appears.
@@ -117,7 +127,7 @@ Write `doc/<source>-verification-YYYY-MM-DD-HHMM.md` (new file per run):
 Show the Proposed changes table and wait for approval. In the `qa-e2e` agent, this is an approval stop. Then:
 
 1. Edit only the approved rows in `doc/<source>-test-scenarios.md`: the Status cell and the Expected result cell. Do not change IDs, titles or other rows.
-2. Tell the user, or the agent, to re-run `qa-strategy` for the changed IDs, so their decisions move from `Explore first` to `Automate now`, and `Re-layer` notes are applied.
+2. If a strategy already exists, tell the user, or the agent, to re-run `qa-strategy` for the changed IDs, so their decisions move from `Explore first` to `Automate now`, and `Re-layer` notes are applied. In the Jira pipeline `qa-verify` runs before `qa-strategy`, so there is no strategy yet and nothing to re-run.
 
 ## Rules
 

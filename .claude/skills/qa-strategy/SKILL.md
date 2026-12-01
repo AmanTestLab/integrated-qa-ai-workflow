@@ -1,6 +1,7 @@
 ---
 name: qa-strategy
-description: Review a test scenarios document (doc/<PROJECT_SLUG>-test-scenarios.md, or doc/jira-<KEY>-test-scenarios.md for a Jira ticket) and decide which scenarios belong at which level of the test pyramid (API or UI), tag each as smoke, sanity or feature, and estimate automation and run cost, optimizing for maximum coverage, minimum cost and fast feedback. For a Jira ticket key, generates the scenarios first through qa-jira-ticket and qa-scenarios. Use after qa-scenarios, before automation, or when asked for a test strategy for a Jira ticket.
+description: Review a test scenarios document (doc/<PROJECT_SLUG>-test-scenarios.md, or doc/jira-<KEY>-test-scenarios.md for a Jira ticket) and decide which scenarios belong at which level of the test pyramid (API or UI), tag each as smoke, sanity or feature, and estimate automation and run cost, optimizing for maximum coverage, minimum cost and fast feedback. For a Jira ticket key, reads doc/jira-<KEY>-test-scenarios.md after qa-verify has run. Use after qa-scenarios (app) or qa-verify (Jira), before automation, or when asked for a test strategy for a Jira ticket.
+model: sonnet
 ---
 
 # qa-strategy
@@ -19,15 +20,11 @@ If a scenarios document is missing for an app, stop and ask for `qa-scenarios` t
 
 ## Jira ticket input
 
-When the user gives a Jira ticket key:
+When the user gives a Jira ticket key, use `doc/jira-<key>-test-scenarios.md`. Do not regenerate it unless the user asks.
 
-1. If `doc/jira-<key>-test-scenarios.md` exists, use it. Do not regenerate it unless the user asks.
-2. If it does not exist:
-   a. Run `qa-jira-ticket` for the key. This writes `doc/jira-<key>-context.md`.
-   b. Run `qa-scenarios` on that context file. This writes `doc/jira-<key>-test-scenarios.md`, posts the scenario titles as a Jira comment, and moves the ticket to `JIRA_STATUS_SCENARIOS_WRITTEN`. Those Jira steps are part of `qa-scenarios`; do not repeat them here.
-3. Then apply this skill to `doc/jira-<key>-test-scenarios.md`.
+If it does not exist, stop and ask for the Jira stages to run first: `qa-jira-ticket`, `qa-app-mapping`, `qa-scenarios` and `qa-verify`. Do not run them from this skill: they need a different model and their own approval stops, and this skill runs on a smaller model.
 
-A Jira source has no exploration report, so nothing is `Ready` unless the ticket quotes the exact expected result. Most scenarios will be `Verify`, and the rules below send them to `Explore first`. `qa-verify` then confirms them in the live app. Say this in the strategy's "Actions before automation" section.
+In the Jira pipeline `qa-verify` runs before this skill, so most scenarios arrive `Ready`. Any that are still `Verify` go to `Explore first` under the rules below; list them in "Actions before automation".
 
 ## Re-run after qa-verify
 
@@ -113,20 +110,21 @@ Selection principles:
 
 ## Document structure
 
+Keep it short. The full decisions table carries every decision; do not repeat it in per-suite tables.
+
 ```markdown
 # <Project> - Test Strategy
 
 - Source: doc/<PROJECT_SLUG>-test-scenarios.md
 - Goal: maximum coverage, minimum cost, fast feedback
-- Pyramid shape and counts
-- Suite targets and runtimes
+- Pyramid shape, suite counts and estimated runtimes (one small table)
 
 ## Principles applied
+Only the choices that are not obvious from the decision rules: merges, drops, overrides, state checks, time dependence.
 ## Smoke suite
-## Sanity suites (by module)
-## Feature suite
-## Cost and value summary
-## Scenario decisions (full table)
+IDs and one line each on why they are in smoke.
+## Scenario decisions (full table, sorted by suite)
+## Counts (layer, suite, cost, value, decision)
 ## Actions before automation
 ```
 

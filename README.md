@@ -36,6 +36,7 @@ Run the whole pipeline with the `qa-e2e` agent: give it the app (`BASE_URL`) or 
 | `GIT_BASE_BRANCH` | Branch pull requests target |
 | `JIRA_SITE`, `JIRA_PROJECT_KEY`, `JIRA_READ_ONLY_PROJECTS` | Atlassian site, the project the workflow writes to, projects it must never write to |
 | `JIRA_STATUS_*`, `JIRA_GAP_ISSUE_TYPE` | Ticket statuses the workflow moves to (blank to skip), and the gap ticket type |
+| `JIRA_TRANSITION_*` | Optional transition IDs for those moves. Set them to skip the transition lookup (one Jira call per move instead of two) |
 
 Precedence: environment variables, then `e2e/.env` (git-ignored), then `qa-project.env`. A blank value falls through to the next source.
 

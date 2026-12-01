@@ -47,10 +47,10 @@ J1b. Map the ticket onto the app: skill `qa-app-mapping` (the same instructions 
    STOP if the mapping has questions for the product owner: show them, and continue when they are answered or the user says to go on.
 J2. Scenarios: skill `qa-scenarios` on the context file and the app mapping. Output: `doc/jira-<key>-test-scenarios.md`, with IDs prefixed by the ticket key (for example `ABC-123-LOGIN-001`).
    STOP: show the scenarios and wait for approval. After approval, `qa-scenarios` posts the scenario titles as one Jira comment and moves the ticket to `JIRA_STATUS_SCENARIOS_WRITTEN`.
-J3. Strategy: skill `qa-strategy` with the key. Output: `doc/jira-<key>-test-strategy.md`.
+J3. Verify: skill `qa-verify` with the key, for every scenario still `Verify` (there is no strategy yet). Verifying before the strategy means the strategy is written once, with observed expected results, and is not re-run. A mismatch with the ticket is a defect candidate, not a corrected expectation.
+   STOP: show the proposed status changes and wait for approval. `qa-verify` then applies the approved rows.
+J4. Strategy: skill `qa-strategy` with the key. Output: `doc/jira-<key>-test-strategy.md`. Scenarios still `Verify` become `Explore first`.
    STOP: show the strategy and wait for approval.
-J4. Verify: skill `qa-verify` with the key. Most Jira scenarios start as `Verify`, so this stage decides what can be automated. A mismatch with the ticket is a defect candidate, not a corrected expectation.
-   STOP: show the proposed status changes and wait for approval. Then re-run `qa-strategy` for the changed IDs only.
 J5. Generate: skill `qa-generate-test` with the key. It moves the ticket to `JIRA_STATUS_AUTOMATION_STARTED`, tags each test with the ticket tag (for example `@ABC-123`), and, when green, opens the pull request. It then comments the PR link on the ticket and moves the ticket to `JIRA_STATUS_AUTOMATION_REVIEW` if that transition exists.
 J6. Review: skill `qa-code-review` on the changed files. Fix every Blocker and Major finding and review again, for at most 2 rounds. Push to the same branch.
 J7. Run and heal: `npx playwright test --grep @<KEY>` from `e2e/`. For each failure, skill `qa-heal`. It finds the Jira scenarios file from the test ID and writes `doc/jira-<key>-heal-YYYY-MM-DD-HHMM.md`. Fixes go on the same branch and pull request.
@@ -63,6 +63,8 @@ J10. Report, in addition to stage 10: the Jira key, each Jira write made (commen
 ## Rules
 
 - Save each stage's output to a file in `doc/`, so later stages and reruns read the files, not the chat.
+- At every STOP, end with the command that continues the pipeline (for example `qa-strategy SB-5`), so the user can run `/clear` and continue in a fresh session. When you continue after a STOP in the same session, read the stage's inputs from `doc/` again rather than relying on earlier tool output.
+- Follow the "Token budget" rules in `CLAUDE.md`: one seed setup per browser stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
 - If a stage fails, report the error and stop. Do not skip stages.
 - Never weaken an assertion to make a test pass.
 - Never change a shared-layer file (`framework-manifest.txt`). If a stage needs one changed, stop and report it as a framework change for the workflow repository.

@@ -1,6 +1,7 @@
 ---
 name: qa-coverage-gap
 description: Find coverage gaps by comparing the test scenarios markdown (doc/<PROJECT_SLUG>-test-scenarios.md) with the automated Playwright specs and the last HTML test run (e2e/playwright-report/index.html). Writes a dated gap report to doc/<PROJECT_SLUG>-coverage-gap-YYYY-MM-DD-HHMM.md. When gaps are found and the run is trustworthy, creates one labelled Jira ticket per module with gaps. Use when asked which scenarios are not automated, not run, failing or skipped, for a coverage gap check, or to ticket coverage gaps in Jira.
+model: sonnet
 ---
 
 # qa-coverage-gap
@@ -46,7 +47,7 @@ Run this for every `doc/jira-<key>-test-scenarios.md` in `doc/`, or only for the
    - **Duplicate IDs:** `grep -oE '^\| [A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]+' doc/jira-<key>-test-scenarios.md | sort | uniq -d` must print nothing. A duplicate is a blocker.
    - **ID format:** every ID starts with the ticket key, for example `ABC-123-LOGIN-001`. A bare module ID such as `LOGIN-001` is a review item: rename it to avoid collisions.
    - **Collision with the app-level scenarios:** list the IDs that also appear in `doc/<PROJECT_SLUG>-test-scenarios.md`, and the IDs that already appear in `e2e/tests` titles for a different behavior (`grep -rhoE "[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]+ \[" e2e/tests`). A collision is a blocker for automation: `qa-generate-test` stops on it, and the Jira ID must be renamed in its file.
-   - **Tags:** every scenario title carries a legend tag from the file's own legend (`[POS]`, `[NEG]`, `[EDGE]`, `[API]`, `[SEC]`, and any others it defines). List the titles without one.
+   - **Tags:** every scenario title carries a legend tag from the shared legend (`.claude/skills/qa-scenarios/legend.md`) or the file's own legend (`[POS]`, `[NEG]`, `[EDGE]`, `[API]`, `[SEC]`, and any others it defines). List the titles without one.
    - **Source:** the file header names the same ticket key as the filename. A mismatch is a blocker.
    - **Expected results:** a `Ready` scenario must quote the ticket line that states its expected value. List each `Ready` row that has no such citation. These are review items, not blockers.
    - **Gap summary:** the counts from the file's own gap report.
@@ -63,7 +64,7 @@ Run this step only when all of these hold:
 
 If any of these fails, do not create tickets. Report which condition failed.
 
-1. **Resolve the site and project.** Call `mcp__jira__getAccessibleAtlassianResources` for the `cloudId` of the site `JIRA_SITE`. Confirm the project key exists with `mcp__jira__getVisibleJiraProjects`. If it does not, stop and list the visible keys.
+1. **Resolve the site and project.** Pass `JIRA_SITE` as the `cloudId` of every Jira call. Only if a call rejects it, call `mcp__jira__getAccessibleAtlassianResources` and use the `cloudId` of the site whose URL matches `JIRA_SITE`. Confirm the project key exists with `mcp__jira__getVisibleJiraProjects`. If it does not, stop and list the visible keys.
 2. **One ticket per module with gaps.** Group the gap rows by module (the ID prefix, for example `LOGIN`; for a key-prefixed Jira ID such as `ABC-123-LOGIN-001`, the part after the key), per source: the app-level report and each Jira report are grouped separately. Create one ticket per module per source. Do not create one ticket per scenario.
 3. **Check for an open ticket first.** For each module, run `mcp__jira__searchJiraIssuesUsingJql` with `project = <KEY> AND labels = "qa-coverage-gap" AND labels = "qa-source-<source>" AND labels = "qa-module-<module>" AND statusCategory != Done`. The source is `<PROJECT_SLUG>` or the Jira key in lowercase, for example `jira-abc-123`. If an open ticket exists, do not create a second one. Add one comment to it with the current gap list (`mcp__jira__addCommentToJiraIssue`), and list that key as "updated" in the report.
 4. **Create the ticket.** For a module with no open ticket, call `mcp__jira__createJiraIssue` with:
