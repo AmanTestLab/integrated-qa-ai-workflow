@@ -5,6 +5,10 @@ blob-report/
 .auth/
 .playwright-mcp/
 test-results-changed/
+e2e/allure-report/
+e2e/allure-results/
+e2e/allure-report-changed/
+e2e/allure-history/
 
 # Claude Code local settings
 .claude/settings.local.json
