@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_FILE = ROOT / "qa-project.env"
 LOCAL_FILE = ROOT / "e2e" / ".env"
 MCP_FILE = ROOT / ".mcp.json"
+CODEX_MCP_FILE = ROOT / ".codex" / "config.toml"
 
 REQUIRED = [
     "PROJECT_NAME", "PROJECT_SLUG", "BASE_URL", "HOME_PATH", "VIEWPORT",
@@ -74,6 +75,15 @@ def mcp_viewport():
     return None
 
 
+def codex_mcp_viewport():
+    """Read the Playwright viewport from the project Codex MCP config."""
+    if not CODEX_MCP_FILE.exists():
+        return None
+    text = CODEX_MCP_FILE.read_text(encoding="utf-8")
+    match = re.search(r'"--viewport-size",\s*"(\d+x\d+)"', text)
+    return match.group(1) if match else None
+
+
 def check():
     cfg = load()
     problems = [f"missing {k}" for k in REQUIRED if not cfg.get(k)]
@@ -93,6 +103,9 @@ def check():
     vp = mcp_viewport()
     if vp is not None and cfg.get("VIEWPORT") and vp != cfg["VIEWPORT"]:
         problems.append(f".mcp.json viewport is {vp}, config is {cfg['VIEWPORT']} (run --sync-mcp)")
+    codex_vp = codex_mcp_viewport()
+    if codex_vp is not None and cfg.get("VIEWPORT") and codex_vp != cfg["VIEWPORT"]:
+        problems.append(f".codex/config.toml viewport is {codex_vp}, config is {cfg['VIEWPORT']} (run --sync-mcp)")
     if not cfg.get("STANDARD_USERNAME") or not cfg.get("STANDARD_PASSWORD"):
         print("NOTE: STANDARD_USERNAME or STANDARD_PASSWORD is not set (qa-project.env, e2e/.env or env). "
               "That is fine only for an app without sign-in.")
@@ -112,7 +125,12 @@ def sync_mcp():
     else:
         args += ["--viewport-size", viewport]
     MCP_FILE.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    print(f"Set the playwright MCP viewport to {viewport} in {MCP_FILE.name}. Restart Claude Code to apply it.")
+    # Keep the repo-local Codex MCP server in step with the Playwright suite too.
+    if CODEX_MCP_FILE.exists():
+        text = CODEX_MCP_FILE.read_text(encoding="utf-8")
+        text = re.sub(r'("--viewport-size",\s*")[^"]+("[,\]])', rf'\g<1>{viewport}\2', text)
+        CODEX_MCP_FILE.write_text(text, encoding="utf-8")
+    print(f"Set the Playwright MCP viewport to {viewport} in {MCP_FILE.name} and Codex config when present. Restart the agent to apply it.")
     return 0
 
 
