@@ -352,14 +352,14 @@ console.log(`Seats before: ${before}, after: ${after}`);
 ```
 
 ### Probe Selectors and Values
-Use the Playwright MCP browser first. It runs the same engine as the suite, with an isolated profile at the suite's viewport (see `.mcp.json`):
+Use the Playwright CLI first, through `scripts/pwcli`. It runs the same engine as the suite. `python3 scripts/qa_browser.py start` opens it at the suite's viewport, signed in from the saved session, and `scripts/pwcli -s=qa <command>` drives it:
 
-- `browser_snapshot`: roles, accessible names and visible text, to choose a role locator.
-- `browser_evaluate` with `() => [...document.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))`: the test IDs on the page.
-- `browser_evaluate` with `() => document.querySelectorAll('[data-testid="<id>"]').length`: confirm a locator matches exactly one element.
-- `browser_network_requests` and `browser_console_messages`: requests and errors an action causes.
-
-Inside this repository, prefer the `playwright-test` server: `planner_setup_page` with the `seed` project starts the browser from the saved session, `browser_generate_locator` returns the recommended locator for a snapshot element, and `test_debug` pauses a failing test at its failing line.
+- `find "<text>"` or `snapshot`: roles, accessible names and visible text, to choose a role locator.
+- `--raw eval "() => [...document.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))"`: the test IDs on the page.
+- `--raw eval "() => document.querySelectorAll('[data-testid=\"<id>\"]').length"`: confirm a locator matches exactly one element.
+- `requests` and `console warning`: requests and errors an action causes.
+- `--raw generate-locator <ref>` returns the recommended locator for a snapshot element.
+- A failing test can be paused at its failing line with `npx playwright test --debug=cli` and `scripts/pwcli attach <session>` (see `qa-heal`).
 
 `qa-explore`, `qa-app-mapping`, `qa-verify`, `qa-generate-test` (Step 2b) and `qa-heal` use these. Use `scripts/capture/` only for repeatable probes that need a script. Those scripts are not part of the suite and must not be imported by specs.
 

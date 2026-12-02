@@ -1,6 +1,6 @@
 ---
 name: qa-app-mapping
-description: Map each acceptance criterion of a Jira ticket onto the live app under test with the playwright-test MCP server, started from the suite's seed test. Record the page, controls and locators, current behavior, whether the app meets the requirement, and any product-owner questions. Write doc/jira-<key>-app-mapping.md for qa-scenarios. Use after qa-jira-ticket or when asked to map a Jira ticket onto the app.
+description: Map each acceptance criterion of a Jira ticket onto the live app under test with the Playwright CLI browser (started from the standard user's saved session). Record the page, controls and locators, current behavior, whether the app meets the requirement, and any product-owner questions. Write doc/jira-<key>-app-mapping.md for qa-scenarios. Use after qa-jira-ticket or when asked to map a Jira ticket onto the app.
 ---
 
 # qa-app-mapping
@@ -15,38 +15,51 @@ A Jira ticket says what should happen. This skill finds where each requirement l
 2. `doc/jira-<key>-context.md`, from `qa-jira-ticket`. If it is missing, stop and ask for `qa-jira-ticket` to run first.
 3. `doc/<PROJECT_SLUG>-exploration.md`, if it exists: routes, test IDs and test users, to find pages faster.
 
-## Browser
+## Browser: Playwright CLI
 
-Use the `playwright-test` MCP server (the Playwright test agents' server). It reads `e2e/playwright.config.ts` and opens the page by running the seed test, so the browser starts from the saved session of the standard user (`STANDARD_USERNAME`), at the suite's viewport and base URL.
+Use the Playwright CLI, through Bash. It runs the same browser engine as the test suite, so there are no browser tools to load. Two scripts wrap it:
 
-Use the configured Playwright MCP tools listed below when they are available:
+- `python3 scripts/qa_browser.py start` opens a browser session named `qa` at the suite's viewport (`VIEWPORT`), signed in as the standard user (`STANDARD_USERNAME`) from the saved session `e2e/.auth/standard.json`, on `HOME_PATH`. It prints one line when ready. If the saved session is missing or has expired, it signs in again by running the suite's `setup` project. `--url <path>` starts on another page, `--role <role>` loads another saved role, and `--signed-out` starts at `BASE_URL` with no saved session.
+- `scripts/pwcli -s=qa <command>` runs one CLI command in that session. A command that fails prints `### Error` and still exits 0, so read the output.
 
-`mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_navigate_back,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_hover,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_generate_locator,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
+Close the session with `python3 scripts/qa_browser.py stop` when the stage is done.
 
-1. Call `planner_setup_page` once, with `project` set to `seed` and `seedFile` set to `seed/seed.spec.ts`, before any other browser tool. It prints the whole page; use that output as the first page's snapshot instead of taking another.
-2. If it fails (for example the config cannot load, or the session file is missing), say so in the report's Tooling line. Then use the `playwright` MCP server (`@playwright/mcp`) with the same tool names under `mcp__playwright__`: clear `localStorage` and `sessionStorage`, open `BASE_URL` + `LOGIN_PATH`, and sign in as the standard user (`STANDARD_USERNAME`). `browser_generate_locator` is not available there; record the `data-testid` or role and name from the snapshot instead.
-3. For another role, clear storage and sign in as that role through the login page.
+A target is a snapshot ref (`e15`), a CSS selector, or a Playwright locator in quotes, for example `"getByTestId('review-bill-btn')"`. Prefer the locator for an element that has a `data-testid`: it needs no snapshot.
 
-Use `browser_snapshot` to read pages. Take a screenshot only when layout matters.
+For another role, run `python3 scripts/qa_browser.py start --signed-out`, then sign in as that role through the login page.
+
+| Need | Command |
+|---|---|
+| Find elements and exact visible text | `find "<text>"` (matching nodes only) |
+| Page structure, roles, names, refs | `snapshot [target]` (the whole page, or the region under a ref or selector; `--depth <n>` limits it) |
+| Act on an element | `click <target>`, `fill <target> <text>`, `select <target> <value>`, `check`, `uncheck`, `press <key>` |
+| Wait for a result | `run-code "async page => { await page.getByText('<text>').waitFor(); }"`. Never a fixed time. |
+| Read values, counts, URL, client state | `--raw eval "<function>"`, which prints only the result |
+| Several steps in one call | `run-code "async page => { ...; return ...; }"`, which returns only what the code returns |
+| Requests the actions made | `requests`; filter to the app's own requests with `\| grep /api/`. `request <n>` shows one in full. |
+| JavaScript errors and warnings | `console warning` (or `console error`) |
+| A dialog | `dialog-dismiss` after recording its message. Never accept a destructive dialog. |
+| A locator for an element | `--raw generate-locator <ref>` |
+| Layout questions only | `screenshot [target]` |
 
 ### Keep tool output small
 
 Browser output is the largest cost of this skill. These rules cut it without losing evidence:
 
-- Read values with one `browser_evaluate` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new full-page `browser_snapshot`. Batch several reads, or several clicks on links that only navigate, into one call.
-- When refs are needed, snapshot only the region: `browser_snapshot` with `target` set to the page's root test ID. Take a full-page snapshot once per new page.
-- Actions return a link to a snapshot file. Do not open it unless the next step needs its refs.
-- Call `browser_network_requests` with `static: false` and a `filter` for the app's own requests (for example `/api/`). Leave out analytics and route prefetches.
-- Call `browser_console_messages` with `level: "error"` (or `"warning"` when warnings matter).
+- Read values with one `--raw eval` or `run-code` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new snapshot. Batch several reads, or several clicks on links that only navigate, into one `run-code`.
+- Use `find` before `snapshot`. When refs are needed, snapshot only the region: `snapshot "getByTestId('<page root test ID>')"`. Take a full-page snapshot once per new page.
+- Actions print a link to a snapshot file. Do not open it unless the next step needs its refs.
+- Filter `requests` to the app's own requests (for example `| grep /api/`). Leave out analytics and route prefetches.
+- Use `console error` unless warnings matter.
 
 ## Procedure
 
 1. **List the criteria.** Take each acceptance criterion and business rule from the context report, with its exact text. Number them `AC1`, `AC2`, and so on, in the report's order. If the ticket has no acceptance criteria, map the business rules and say so.
 2. **Find where each one lands.** For each criterion, open the page or flow it concerns. Record:
    - Route and page.
-   - Controls involved: for each one, its locator from `browser_generate_locator` (or its `data-testid`, or role and name).
-   - Current behavior: do the action the criterion describes, with harmless values, and record the exact text, value or URL that results. Use `browser_wait_for` with text, never a fixed time.
-   - Requests the action made (`browser_network_requests` with `static: false` and a `filter` for the app's requests): method, path, status, or "client-side only".
+   - Controls involved: for each one, its locator from `generate-locator` (or its `data-testid`, or role and name).
+   - Current behavior: do the action the criterion describes, with harmless values, and record the exact text, value or URL that results. Wait with `run-code` and `waitFor` on text, never a fixed time.
+   - Requests the action made (`requests`, filtered to the app's own requests): method, path, status, or "client-side only".
    - Console errors, if any.
 3. **Classify each criterion:**
 
@@ -58,7 +71,7 @@ Browser output is the largest cost of this skill. These rules cut it without los
 | `Not observable here` | It cannot be seen in one browser session (server rules, timing, other users). |
 
 4. **Write questions for the product owner.** For each ambiguity, conflict between the ticket and the app, missing value (limit, message, rule), and state the ticket does not cover (empty, error, loading, other roles). One question per item, naming the criterion.
-5. **Close the browser** with `browser_close`.
+5. **Close the browser** with `python3 scripts/qa_browser.py stop`.
 6. **Write the report** below. Do not post it to Jira.
 
 ## Report
@@ -70,7 +83,7 @@ Write `doc/jira-<key>-app-mapping.md`. Each run replaces the file, since it desc
 
 - Context: doc/jira-<key>-context.md
 - Generated: <date time>
-- Tooling: playwright-test MCP server (seed: seed/seed.spec.ts, project seed), or the fallback used and why
+- Tooling: Playwright CLI (session started by `scripts/qa_browser.py` from the saved standard-user session)
 - Result: as required N, differently N, not present N, not observable N
 
 ## Criteria
@@ -103,6 +116,6 @@ States, roles and paths the app has around these pages that no criterion mention
 
 - Record only what was observed in this run. Quote text exactly.
 - Do not submit actions that change shared or real data beyond the app's own browser-held test state, and never on a production environment. Do not run destructive actions (reset, delete, lockout). Mark them `Not observable here` instead.
-- Do not trigger dialogs on purpose. If one opens, record its message with `browser_handle_dialog` and dismiss it.
+- Do not trigger dialogs on purpose. If one opens, record its message, then dismiss it with `dialog-dismiss`.
 - Keep secrets out of the report: no tokens, passwords, or full account numbers.
 - Do not write scenarios, tests or Jira comments in this skill.

@@ -1,6 +1,6 @@
 ---
 name: qa-verify
-description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright MCP browser, and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
+description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright CLI browser, and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
 ---
 
 # qa-verify
@@ -31,30 +31,36 @@ Take every scenario whose Status is `Verify`. If a strategy exists, keep only th
 
 Group the selected scenarios by page, so each page is opened once for all its scenarios.
 
-## Browser
+## Browser: Playwright CLI
 
-Prefer the `playwright-test` MCP server (the Playwright test agents' server). It opens the page by running the suite's seed test, so it starts from the same saved session, base URL and viewport as the tests. Use these configured Playwright MCP tools when they are available:
+Use the Playwright CLI, through Bash. It runs the same browser engine as the test suite, so there are no browser tools to load. Two scripts wrap it:
 
-`mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
+- `python3 scripts/qa_browser.py start` opens a browser session named `qa` at the suite's viewport (`VIEWPORT`), signed in as the standard user (`STANDARD_USERNAME`) from the saved session `e2e/.auth/standard.json`, on `HOME_PATH`. It prints one line when ready. If the saved session is missing or has expired, it signs in again by running the suite's `setup` project. `--url <path>` starts on another page, `--role <role>` loads another saved role, and `--signed-out` starts at `BASE_URL` with no saved session.
+- `scripts/pwcli -s=qa <command>` runs one CLI command in that session. A command that fails prints `### Error` and still exits 0, so read the output.
 
-Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts` once, before the first scenario. It prints the whole page, so do not call it again to reset. When `CLIENT_STATE_KEY` is set, save the seed state right after it: `() => sessionStorage.setItem('qa-seed-backup', localStorage.getItem('<CLIENT_STATE_KEY>'))`. To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, restore it with `() => localStorage.setItem('<CLIENT_STATE_KEY>', sessionStorage.getItem('qa-seed-backup'))` and navigate to the scenario's start page. Call `planner_setup_page` again only when there is no `CLIENT_STATE_KEY`, or after a scenario signed in as another role.
+Close the session with `python3 scripts/qa_browser.py stop` when the stage is done.
 
-If that server is not available or setup fails (for example the e2e config cannot load), use the `playwright` server (`@playwright/mcp`): the same tool names under `mcp__playwright__`, plus `mcp__playwright__browser_fill_form`. Start each scenario by clearing storage and signing in through the login page. Record which server was used in the report.
+A target is a snapshot ref (`e15`), a CSS selector, or a Playwright locator in quotes, for example `"getByTestId('review-bill-btn')"`. Prefer the locator for an element that has a `data-testid`: it needs no snapshot.
 
-If neither server is available, stop and say so. Do not fall back to guessing expected results.
+Call `python3 scripts/qa_browser.py start` once, before the first scenario. When `CLIENT_STATE_KEY` is set, save the seed state right after it: `scripts/pwcli -s=qa --raw eval "() => sessionStorage.setItem('qa-seed-backup', localStorage.getItem('<CLIENT_STATE_KEY>'))"`. To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, restore it with `scripts/pwcli -s=qa --raw eval "() => localStorage.setItem('<CLIENT_STATE_KEY>', sessionStorage.getItem('qa-seed-backup'))"` and `goto` the scenario's start page. When there is no `CLIENT_STATE_KEY`, or after a scenario signed in as another role, run `python3 scripts/qa_browser.py start` again: it replaces the session and starts clean. For another role, use `--signed-out` and sign in as that role through the login page.
 
-| Need | Tool |
+If the CLI cannot start (`qa_browser.py` reports an error), stop and say so. Do not fall back to guessing expected results.
+
+| Need | Command |
 |---|---|
-| Page structure, element refs, exact visible text | `browser_snapshot` |
-| Act on an element | `browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key` (use the `ref` from the latest snapshot) |
-| Wait for a result | `browser_wait_for` with the text that should appear or disappear. Never a fixed time. |
-| Requests the action made | `browser_network_requests` with `static: false` and a `filter` for the app's requests |
-| JavaScript errors and warnings | `browser_console_messages` |
-| Client state, test IDs, counts | `browser_evaluate` |
-| A dialog that opens | `browser_handle_dialog`: record its message, then dismiss it. Never accept a destructive dialog. |
-| Layout questions only | `browser_take_screenshot` |
+| Find elements and exact visible text | `find "<text>"` (matching nodes only) |
+| Page structure, roles, names, refs | `snapshot [target]` (the whole page, or the region under a ref or selector; `--depth <n>` limits it) |
+| Act on an element | `click <target>`, `fill <target> <text>`, `select <target> <value>`, `check`, `uncheck`, `press <key>` |
+| Wait for a result | `run-code "async page => { await page.getByText('<text>').waitFor(); }"`. Never a fixed time. |
+| Read values, counts, URL, client state | `--raw eval "<function>"`, which prints only the result |
+| Several steps in one call | `run-code "async page => { ...; return ...; }"`, which returns only what the code returns |
+| Requests the actions made | `requests`; filter to the app's own requests with `\| grep /api/`. `request <n>` shows one in full. |
+| JavaScript errors and warnings | `console warning` (or `console error`) |
+| A dialog | `dialog-dismiss` after recording its message. Never accept a destructive dialog. |
+| A locator for an element | `--raw generate-locator <ref>` |
+| Layout questions only | `screenshot [target]` |
 
-Useful `browser_evaluate` functions:
+Useful `--raw eval` functions:
 
 - Reset to the seed state: `() => { localStorage.clear(); sessionStorage.clear(); }`, then navigate to the login page and sign in again.
 - Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `() => Object.keys(JSON.parse(localStorage.getItem('<CLIENT_STATE_KEY>') || '{}'))`.
@@ -64,17 +70,17 @@ Useful `browser_evaluate` functions:
 
 Browser output is the largest cost of this skill. These rules cut it without losing evidence:
 
-- Read values with one `browser_evaluate` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new full-page `browser_snapshot`. Batch several reads, or several clicks on links that only navigate, into one call.
-- When refs are needed, snapshot only the region: `browser_snapshot` with `target` set to the page's root test ID. Take a full-page snapshot once per new page.
-- Actions return a link to a snapshot file. Do not open it unless the next step needs its refs.
-- Call `browser_network_requests` with `static: false` and a `filter` for the app's own requests (for example `/api/`). Leave out analytics and route prefetches.
-- Call `browser_console_messages` with `level: "error"` (or `"warning"` when warnings matter).
+- Read values with one `--raw eval` or `run-code` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new snapshot. Batch several reads, or several clicks on links that only navigate, into one `run-code`.
+- Use `find` before `snapshot`. When refs are needed, snapshot only the region: `snapshot "getByTestId('<page root test ID>')"`. Take a full-page snapshot once per new page.
+- Actions print a link to a snapshot file. Do not open it unless the next step needs its refs.
+- Filter `requests` to the app's own requests (for example `| grep /api/`). Leave out analytics and route prefetches.
+- Use `console error` unless warnings matter.
 
 ## Procedure
 
 For each page group:
 
-1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), restore the saved seed state as described under Browser (on the fallback server, clear storage and sign in). For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
+1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), restore the saved seed state as described under Browser. For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
 2. **Run the scenario's steps** as written. Use the snapshot refs. Prefer elements that carry a `data-testid`.
 3. **Observe** right after the action:
    - Visible result: the exact text from a fresh snapshot, and where it appears.
@@ -94,7 +100,7 @@ For each page group:
 
 For a Jira source, the ticket's requirement wins over the app's behavior. A mismatch with the ticket is a `Defect candidate`, not a `Corrected`.
 
-5. **Close the browser** with `browser_close` when all groups are done.
+5. **Close the browser** with `python3 scripts/qa_browser.py stop` when all groups are done.
 
 ## Report
 
@@ -104,7 +110,7 @@ Write `doc/<source>-verification-YYYY-MM-DD-HHMM.md` (new file per run):
 # <Source> - Verification Report
 - Generated: <date time>
 - Scenarios file: doc/<source>-test-scenarios.md
-- Browser: playwright-test server from the seed test, or @playwright/mcp fallback, and why
+- Browser: Playwright CLI (session started by `scripts/qa_browser.py` from the saved standard-user session)
 - Result: confirmed N, corrected N, defect candidates N, re-layer N, not observable N, skipped N
 
 ## Proposed changes

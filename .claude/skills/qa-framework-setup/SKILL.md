@@ -48,13 +48,13 @@ STOP and show the list of files to remove, grouped by folder, with the reason fo
 
 ### Step 2: confirm the sign-in live
 
-Use the `playwright` MCP server (`@playwright/mcp`), since the seed cannot start until this skill is done. Load in one ToolSearch call: `mcp__playwright__browser_navigate`, `mcp__playwright__browser_snapshot`, `mcp__playwright__browser_click`, `mcp__playwright__browser_type`, `mcp__playwright__browser_fill_form`, `mcp__playwright__browser_press_key`, `mcp__playwright__browser_wait_for`, `mcp__playwright__browser_evaluate`, `mcp__playwright__browser_network_requests`, `mcp__playwright__browser_close`.
+Use the Playwright CLI, since the saved session does not exist until this skill is done. Start a signed-out session on the login page with `python3 scripts/qa_browser.py start --signed-out --url <LOGIN_PATH>`, and drive it with `scripts/pwcli -s=qa <command>`: `find`, `snapshot`, `click`, `fill`, `press`, `run-code` to wait for text, `--raw eval` and `requests`. A failed command prints `### Error` and still exits 0, so read the output.
 
-1. Clear storage, open `BASE_URL` + `LOGIN_PATH`, and take a snapshot.
+1. Open `BASE_URL` + `LOGIN_PATH` (the session starts signed out, with no saved sign-in) and take a `snapshot`.
 2. Record the controls of the sign-in form: `data-testid` first, then role and accessible name.
 3. Sign in as the standard user. Record the URL after sign-in, the element that shows the user is signed in, and the requests made.
 4. Compare with the exploration report. If they differ, the live result wins. Note the difference in the final report.
-5. Close the browser.
+5. Close the browser with `python3 scripts/qa_browser.py stop`.
 
 Classify the sign-in and act:
 
@@ -103,7 +103,7 @@ If a run fails, read `test-results/**/error-context.md` and the trace before cha
 
 Change one thing per attempt, justified by the evidence. Stop after 3 attempts on the same failure and report what was tried.
 
-When the `playwright-test` MCP server is available, confirm that `planner_setup_page` with project `seed` and seed file `seed/seed.spec.ts` opens `HOME_PATH` signed in. That is how `qa-verify` and `qa-app-mapping` will start.
+When the Playwright CLI is available, confirm that `python3 scripts/qa_browser.py start` opens `HOME_PATH` signed in, then close it with `python3 scripts/qa_browser.py stop`. That is how `qa-verify` and `qa-app-mapping` will start.
 
 ### Step 6: stability
 

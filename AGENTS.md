@@ -25,4 +25,4 @@ Repo-local skills are in `.agents/skills/`. Use the relevant `qa-*` skill for a 
 
 ## MCP tools
 
-The QA workflow uses the Playwright, Jira, and GitHub MCP servers. See `README.md` for Codex setup. Use the MCP tools available in the current Codex session; tool names and availability may differ from Claude Code. If a required server or tool is unavailable, report it and use the documented fallback where possible.
+The QA workflow uses the Jira and GitHub MCP servers. The browser is the Playwright CLI, run through the shell: `python3 scripts/qa_browser.py start` opens a session and `scripts/pwcli -s=qa <command>` drives it (see `README.md`). See `README.md` for Codex setup. Use the MCP tools available in the current Codex session; tool names and availability may differ from Claude Code. If a required server or tool is unavailable, report it and use the documented fallback where possible.

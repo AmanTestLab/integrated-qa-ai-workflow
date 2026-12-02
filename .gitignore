@@ -3,6 +3,7 @@ test-results/
 playwright-report/
 blob-report/
 .auth/
+.playwright-cli/
 .playwright-mcp/
 test-results-changed/
 e2e/allure-report/
