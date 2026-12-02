@@ -31,6 +31,10 @@ export class BankStateApi extends AppStateApi {
     return Math.round(total * 100) / 100;
   }
 
+  async transactionCount(username: string): Promise<number> {
+    return ((await this.bankState()).transactions[username] ?? []).length;
+  }
+
   async unreadNotificationCount(username: string): Promise<number> {
     return ((await this.bankState()).notifications[username] ?? []).filter((item) => !item.isRead).length;
   }
