@@ -1,6 +1,6 @@
 ---
 name: qa-framework-setup
-description: Set up the e2e project layer for the app in qa-project.env so the shared Playwright framework can run against it. Removes a previous project's files (after approval), writes the sign-in adapter (LoginPage goto and signIn), the roles the auth setup signs in (SESSION_USERS), project fixtures, routes and test data, an app-state subclass when the app keeps data in the browser, and PROJECT.md, from the exploration report and a live check of the sign-in. Iterates until the setup and seed projects pass, then opens a pull request. Never changes the shared framework layer. Use for a new project after qa-explore, when `python3 scripts/qa_framework.py verify` fails, or when the app's sign-in changed so the setup project cannot sign in.
+description: Set up the e2e project layer for the app in qa-project.env (sign-in adapter, roles, fixtures, test data, PROJECT.md), verified by a live sign-in. Use after qa-explore for a new project, when `qa_framework.py verify` or the setup project fails, or when the app's sign-in changes. Asks approval before removing another project's files. Opens a pull request, then asks whether to continue with the exploration report or a Jira ticket. Never changes the shared framework layer.
 ---
 
 # qa-framework-setup
@@ -136,9 +136,20 @@ Keep it under 15 lines. No secrets.
 
 If the caller says not to commit, skip this step and list the changed files.
 
+### Step 9: stop and ask the user (after the pull request is open)
+
+Do not start any other stage. End the run with this question, filled in with the real values:
+
+> The framework setup for `<PROJECT_NAME>` is green and the pull request is open: `<PR URL>`.
+> What should happen next?
+> 1. Continue with the exploration report: write the scenarios from `doc/<PROJECT_SLUG>-exploration.md` and complete the test automation (the app pipeline from `qa-scenarios` onward, with its approval stops).
+> 2. Provide a Jira ticket key: run the Jira pipeline for that ticket (from `qa-jira-ticket` onward, with its approval stops).
+
+Wait for the answer. Option 1 starts at `qa-scenarios` on the exploration report. Option 2 starts at `qa-jira-ticket` for the key the user gives, and the framework check (J0) passes first because the setup is already done. If the user gives neither, stop again and repeat the question. If Steps 4 to 6 were not green, do not reach this step: report what failed and ask how to proceed.
+
 ## Report
 
-Finish with: the sign-in type, roles and where their credentials come from, files written and removed, the `verify`, setup, seed and stability results from the actual runs, differences between the exploration report and the live app, anything that needs a framework change, and the pull request URL.
+Finish with: the sign-in type, roles and where their credentials come from, files written and removed, the `verify`, setup, seed and stability results from the actual runs, differences between the exploration report and the live app, anything that needs a framework change, the pull request URL, and the question from Step 9.
 
 ## Rules
 
@@ -147,5 +158,6 @@ Finish with: the sign-in type, roles and where their credentials come from, file
 - Never automate a real identity provider, a person's second factor or a CAPTCHA. Ask for a test route.
 - No real credentials in committed files. Published demo accounts may go in `qa-project.env`; anything else goes in `e2e/.env` and CI secrets.
 - Do not write scenario tests or scenario documents. Do not post to Jira.
+- Do not continue to the next stage after the pull request. Ask the Step 9 question and wait.
 - Report what the runs showed. If a run was not done, say so.
 - No emoji.

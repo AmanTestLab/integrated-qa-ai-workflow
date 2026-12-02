@@ -1,6 +1,6 @@
 ---
 name: qa-framework-setup
-description: Set up the e2e project layer for the app in qa-project.env so the shared Playwright framework can run against it. Removes a previous project's files (after approval), writes the sign-in adapter (LoginPage goto and signIn), the roles the auth setup signs in (SESSION_USERS), project fixtures, routes and test data, an app-state subclass when the app keeps data in the browser, and PROJECT.md, from the exploration report and a live check of the sign-in. Iterates until the setup and seed projects pass, then opens a pull request. Never changes the shared framework layer. Use for a new project after qa-explore, when `python3 scripts/qa_framework.py verify` fails, or when the app's sign-in changed so the setup project cannot sign in.
+description: Set up the e2e project layer for the app in qa-project.env (sign-in adapter, roles, fixtures, test data, PROJECT.md), verified by a live sign-in. Use after qa-explore for a new project, when `qa_framework.py verify` or the setup project fails, or when the app's sign-in changes. Asks approval before removing another project's files. Opens a pull request, then asks whether to continue with the exploration report or a Jira ticket. Never changes the shared framework layer.
 ---
 
 # qa-framework-setup
