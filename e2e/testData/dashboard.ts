@@ -27,6 +27,25 @@ export const DASHBOARD_VALUES = {
   },
 } as const;
 
+// Recent transactions visible on the dashboard seed (doc/jira-sb-6-app-mapping.md).
+export const RECENT_TRANSACTIONS = {
+  income: { date: 'Jun 22, 2026', description: 'Direct Deposit — ACME Corp', category: 'Income', amount: '+$3,200.00', type: 'income' },
+  groceries: { date: 'Jun 21, 2026', description: 'Whole Foods Market', category: 'Groceries', amount: '-$87.43', type: 'expense' },
+  utilities: { date: 'Jun 20, 2026', description: 'City Electric Co.', category: 'Utilities', amount: '-$124.50', type: 'expense' },
+  shopping: { date: 'Jun 19, 2026', description: 'Amazon.com', category: 'Shopping', amount: '-$56.99', type: 'expense' },
+  transport: { date: 'Jun 18, 2026', description: 'Uber', category: 'Transport', amount: '-$18.75', type: 'expense' },
+} as const;
+
+export const RECENT_TRANSACTION_ROWS = Object.values(RECENT_TRANSACTIONS);
+
+export const RECENT_TRANSACTIONS_TEXT = {
+  heading: 'Recent Transactions',
+  headers: ['Date', 'Description', 'Category', 'Amount'],
+} as const;
+
+export const RECENT_TRANSACTIONS_DEFECT_REASON =
+  'Defect candidate SB-6-DASH-006: View All opens Accounts instead of the requested transaction history.';
+
 export const QUICK_ACTIONS_HEADING = 'Quick Actions';
 
 // Quick actions in display order, with the module each one opens.

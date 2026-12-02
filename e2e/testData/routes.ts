@@ -26,6 +26,7 @@ export const URL_PATTERNS = {
   billPay: /\/bank\/bill-pay$/,
   billPayConfirmation: /\/bank\/bill-pay\/confirmation$/,
   transactions: /\/bank\/transactions$/,
+  requestedTransactionHistory: /\/bank\/transaction$/,
   applyLoan: /\/bank\/apply-loan$/,
   notifications: /\/bank\/notifications$/,
   profile: /\/bank\/profile$/,
