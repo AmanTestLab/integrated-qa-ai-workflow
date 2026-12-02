@@ -11,12 +11,15 @@
 # whole folder.
 
 # Workflow: skills, agents, CI, tooling, instructions
+.agents/skills/
 .claude/agents/
 .claude/skills/
 .claude/settings.json
+.codex/
 .github/workflows/
 .mcp.json
 scripts/
+AGENTS.md
 CLAUDE.md
 README.md
 framework-manifest.txt

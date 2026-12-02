@@ -1,6 +1,6 @@
 # integrated-qa-ai-workflow
 
-An AI-assisted QA workflow that takes a web application, or a Jira ticket, to a reviewed and running set of Playwright tests. Each stage is a Claude Code skill, the `qa-e2e` agent runs them in order, and GitHub Actions runs and heals the suite.
+An AI-assisted QA workflow that takes a web application, or a Jira ticket, to a reviewed and running set of Playwright tests. Each stage is available as a Codex skill and a Claude Code skill, and GitHub Actions runs the suite and can propose repairs.
 
 The workflow is project-agnostic. The application, test user, Jira project and git settings are in one file, `qa-project.env`. The skills, agents, test framework and CI pipelines all read it.
 
@@ -11,7 +11,7 @@ The workflow is project-agnostic. The application, test user, Jira project and g
 | Explore the app | `qa-explore` | `doc/<PROJECT_SLUG>-exploration.md` |
 | Set up the e2e project layer | `qa-framework-setup` | Sign-in adapter, roles, fixtures, `PROJECT.md`, a pull request |
 | Read a Jira ticket | `qa-jira-ticket` | `doc/jira-<key>-context.md` |
-| Map the ticket onto the app | `qa-app-mapping` (agent `playwright-test-planner`) | `doc/jira-<key>-app-mapping.md` |
+| Map the ticket onto the app | `qa-app-mapping` skill | `doc/jira-<key>-app-mapping.md` |
 | Write scenarios | `qa-scenarios` | `doc/<source>-test-scenarios.md` |
 | Choose a strategy | `qa-strategy` | `doc/<source>-test-strategy.md` |
 | Verify expected results live | `qa-verify` | `doc/<source>-verification-*.md` |
@@ -22,7 +22,13 @@ The workflow is project-agnostic. The application, test user, Jira project and g
 
 `<source>` is `PROJECT_SLUG` for the app, or `jira-<key>` for a ticket. Humans approve the scenarios, the strategy, verification changes, defect candidates, every pull request and any Jira gap tickets.
 
-Run the whole pipeline with the `qa-e2e` agent: give it the app (`BASE_URL`) or a Jira key.
+Run the whole pipeline with the `qa-e2e` skill: give it the app (`BASE_URL`) or a Jira key. In Codex, invoke `$qa-e2e` or ask for end-to-end QA. In Claude Code, use the `qa-e2e` agent.
+
+## Codex setup
+
+Codex reads repository guidance from `AGENTS.md`, discovers workflow stages under `.agents/skills/`, and loads project MCP servers from `.codex/config.toml` when the repository is trusted. Start Codex in this repository and trust it when prompted. Install Node.js 22 and run `cd e2e && npm ci` so the Playwright MCP servers can start. Authenticate Jira with `codex mcp login jira`, and set `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment available to Codex. Review MCP write permissions before using skills that post to Jira or create pull requests. If the viewport changes, run `python3 scripts/qa_config.py --sync-mcp` and restart Codex.
+
+The MCP server definitions are project-scoped; credentials are not committed. The `playwright-test` MCP server depends on local `e2e` dependencies and saved sign-in state. Tool availability can vary by Codex client, so a stage reports unavailable MCP tooling and uses its documented fallback when possible.
 
 ## Project configuration: `qa-project.env`
 
@@ -43,12 +49,12 @@ Precedence: environment variables, then `e2e/.env` (git-ignored), then `qa-proje
 ```bash
 python3 scripts/qa_config.py            # show the settings (secrets masked)
 python3 scripts/qa_config.py --check    # validate them
-python3 scripts/qa_config.py --sync-mcp # copy VIEWPORT into .mcp.json, then restart Claude Code
+python3 scripts/qa_config.py --sync-mcp # sync VIEWPORT into both MCP configs, then restart the agent
 ```
 
 ## Shared layer and project layer
 
-Every path in `framework-manifest.txt` is the shared layer: skills, agents, CI, scripts, `CLAUDE.md`, and the e2e framework (`env/`, `auth/`, `seed/`, `fixtures/framework.ts`, `pages/base/`, `api/AppStateApi.ts`, shared utils, config files). It is the same in every project. Everything else is the project layer: `qa-project.env`, `PROJECT.md`, `doc/`, and the e2e page classes, `fixtures/index.ts`, test data and specs.
+Every path in `framework-manifest.txt` is the shared layer: Codex and Claude skills/instructions, CI, scripts, and the e2e framework (`env/`, `auth/`, `seed/`, `fixtures/framework.ts`, `pages/base/`, `api/AppStateApi.ts`, shared utils, config files). It is the same in every project. Everything else is the project layer: `qa-project.env`, `PROJECT.md`, `doc/`, and the e2e page classes, `fixtures/index.ts`, test data and specs.
 
 ```bash
 python3 scripts/qa_framework.py verify            # shared layer present, project adapters meet the contract
@@ -65,9 +71,9 @@ The framework needs three project adapters, which `qa-framework-setup` writes: `
 2. Edit `qa-project.env`: name, slug, URLs, viewport, Jira site and project, status names, base branch. Leave real passwords blank there and set them in `e2e/.env`. Run `python3 scripts/qa_config.py --check`, then `--sync-mcp` if the viewport changed.
 3. Explore the new app with `qa-explore`. The report records its routes, sign-in, roles, test IDs, network calls and storage.
 4. Run `qa-framework-setup`. It lists the previous project's files for your approval and removes them, writes the sign-in adapter, roles, project fixtures, test data and `PROJECT.md` from the exploration report, and iterates until the `setup` and `seed` projects pass. Then it opens a pull request.
-5. Continue with the pipeline (`qa-scenarios`, `qa-strategy`, `qa-verify`, `qa-generate-test`), or run the `qa-e2e` agent, which does steps 3 to 5 with approval stops.
-6. In GitHub: add `ANTHROPIC_API_KEY`, set `QA_HEAL_ENABLED=true` to turn on automated healing, add `STANDARD_USERNAME` and `STANDARD_PASSWORD` secrets if the test user is not public, and allow Actions to create pull requests. If the base branch is not `main`, change the `push` trigger in `.github/workflows/e2e.yml`.
-7. Connect the MCP servers in `.mcp.json`: sign in to Atlassian for `jira` and set `GITHUB_PERSONAL_ACCESS_TOKEN` for `github`.
+5. Continue with the pipeline (`qa-scenarios`, `qa-strategy`, `qa-verify`, `qa-generate-test`), or run the `qa-e2e` skill, which does these stages with approval stops.
+6. In GitHub: add `OPENAI_API_KEY`, set `QA_HEAL_ENABLED=true` to turn on Codex-assisted healing, add `STANDARD_USERNAME` and `STANDARD_PASSWORD` secrets if the test user is not public, and allow Actions to create pull requests. If the base branch is not `main`, change the `push` trigger in `.github/workflows/e2e.yml`.
+7. For Claude Code, connect the MCP servers in `.mcp.json`; for Codex, use `.codex/config.toml`. Sign in to Atlassian for `jira` and set `GITHUB_PERSONAL_ACCESS_TOKEN` for `github`.
 
 ## Updating the framework
 
@@ -76,14 +82,16 @@ Improve the shared layer in the workflow repository, never in a project branch (
 ## Repository layout
 
 - `qa-project.env`, `scripts/qa_config.py`: project settings and their reader.
-- `PROJECT.md`: facts about the current app (imported by `CLAUDE.md`).
+- `PROJECT.md`: facts about the current app (referenced by `AGENTS.md` and `CLAUDE.md`).
 - `framework-manifest.txt`, `scripts/qa_framework.py`: the shared-layer paths, and verify, list and sync commands.
-- `.claude/skills/`, `.claude/agents/`: the workflow stages and the agents that run them.
+- `.agents/skills/`: Codex workflow stages, including the complete `qa-e2e` pipeline.
+- `.claude/skills/`, `.claude/agents/`: Claude Code equivalents.
+- `.codex/config.toml`: project MCP server definitions for Codex.
 - `e2e/`: the Playwright + TypeScript suite (see `e2e/README.md`).
 - `doc/`: stage outputs for the current project.
 - `.github/workflows/`: `e2e.yml` runs the suites; `qa-heal.yml` heals failures on the base branch and opens a draft pull request.
 
-The current app is described in `PROJECT.md`. See `CLAUDE.md` for the full rules the agents follow.
+The current app is described in `PROJECT.md`. See `AGENTS.md` for Codex rules and `CLAUDE.md` for Claude Code-specific guidance.
 
 ## License
 
