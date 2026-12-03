@@ -4,6 +4,7 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { TransferPage } from '../pages/TransferPage';
 import { BillPayPage } from '../pages/BillPayPage';
+import { SendMoneyPage } from '../pages/SendMoneyPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { BankStateApi } from '../api/BankStateApi';
 
@@ -15,6 +16,7 @@ type ProjectFixtures = {
   dashboardPage: DashboardPage;
   transferPage: TransferPage;
   billPayPage: BillPayPage;
+  sendMoneyPage: SendMoneyPage;
   notificationsPage: NotificationsPage;
   appState: BankStateApi;
 };
@@ -34,6 +36,9 @@ export const test = framework.extend<ProjectFixtures>({
   },
   billPayPage: async ({ page }, use) => {
     await use(new BillPayPage(page));
+  },
+  sendMoneyPage: async ({ page }, use) => {
+    await use(new SendMoneyPage(page));
   },
   notificationsPage: async ({ page }, use) => {
     await use(new NotificationsPage(page));
