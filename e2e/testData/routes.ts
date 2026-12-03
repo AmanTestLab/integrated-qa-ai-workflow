@@ -23,6 +23,7 @@ export const URL_PATTERNS = {
   transfer: /\/bank\/transfer$/,
   transferConfirmation: /\/bank\/transfer\/confirmation$/,
   sendMoney: /\/bank\/send-money$/,
+  sendMoneyConfirmation: /\/bank\/send-money\/confirmation$/,
   billPay: /\/bank\/bill-pay$/,
   billPayConfirmation: /\/bank\/bill-pay\/confirmation$/,
   transactions: /\/bank\/transactions$/,

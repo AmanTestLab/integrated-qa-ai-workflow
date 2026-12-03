@@ -2,7 +2,7 @@ import { AppStateApi, APP_STATE_KEY } from './AppStateApi';
 
 type Account = { name: string; balance: number };
 type Notification = { id: string; title: string; isRead: boolean };
-type Transaction = { date: string; amount: number };
+type Transaction = { date: string; amount: number; description: string; type: string };
 type BankState = {
   currentUsername?: string | null;
   users: Record<string, { profile: { firstName: string } }>;
@@ -29,6 +29,16 @@ export class BankStateApi extends AppStateApi {
   async combinedBalance(username: string): Promise<number> {
     const total = (await this.accounts(username)).reduce((sum, account) => sum + account.balance, 0);
     return Math.round(total * 100) / 100;
+  }
+
+  // Balance of one account, found by its name.
+  async accountBalance(username: string, accountName: string): Promise<number | undefined> {
+    return (await this.accounts(username)).find((account) => account.name === accountName)?.balance;
+  }
+
+  // The user's transactions, newest first, as the app stores them.
+  async transactions(username: string): Promise<Transaction[]> {
+    return (await this.bankState()).transactions[username] ?? [];
   }
 
   async unreadNotificationCount(username: string): Promise<number> {
