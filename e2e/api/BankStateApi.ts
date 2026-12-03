@@ -1,14 +1,18 @@
 import { AppStateApi, APP_STATE_KEY } from './AppStateApi';
 
-type Account = { name: string; balance: number };
+type Account = { id: string; name: string; balance: number; isOverdrawn?: boolean };
 type Notification = { id: string; title: string; isRead: boolean };
-type Transaction = { date: string; amount: number };
+type Transaction = { id: string; accountId: string; date: string; description: string; amount: number; type: string };
+type Payee = { id: string; name: string; bankName: string; accountNumber: string };
+type SendResult = { amount: number };
 type BankState = {
   currentUsername?: string | null;
   users: Record<string, { profile: { firstName: string } }>;
   accounts: Record<string, Account[]>;
   notifications: Record<string, Notification[]>;
   transactions: Record<string, Transaction[]>;
+  payees: Record<string, Payee[]>;
+  lastSendResult: SendResult | null;
 };
 type BankStore = { state: BankState };
 
@@ -29,6 +33,35 @@ export class BankStateApi extends AppStateApi {
   async combinedBalance(username: string): Promise<number> {
     const total = (await this.accounts(username)).reduce((sum, account) => sum + account.balance, 0);
     return Math.round(total * 100) / 100;
+  }
+
+  // One of the user's accounts, by its display name.
+  async account(username: string, name: string): Promise<Account> {
+    const found = (await this.accounts(username)).find((item) => item.name === name);
+    if (!found) throw new Error(`Account ${name} not found for ${username}.`);
+    return found;
+  }
+
+  // The user's transactions, newest first (the app adds new ones at the start).
+  async transactions(username: string): Promise<Transaction[]> {
+    return (await this.bankState()).transactions[username] ?? [];
+  }
+
+  async latestTransaction(username: string): Promise<Transaction> {
+    const [latest] = await this.transactions(username);
+    if (!latest) throw new Error(`No transactions for ${username}.`);
+    return latest;
+  }
+
+  async payee(username: string, name: string): Promise<Payee> {
+    const found = ((await this.bankState()).payees[username] ?? []).find((item) => item.name === name);
+    if (!found) throw new Error(`Payee ${name} not found for ${username}.`);
+    return found;
+  }
+
+  // The amount stored for the last completed send, or null before any send.
+  async lastSendAmount(): Promise<number | null> {
+    return (await this.bankState()).lastSendResult?.amount ?? null;
   }
 
   async unreadNotificationCount(username: string): Promise<number> {
