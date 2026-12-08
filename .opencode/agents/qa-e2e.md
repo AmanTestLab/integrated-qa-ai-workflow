@@ -37,9 +37,9 @@ If the browser cannot start (`npx playwright cli -s=qa open` fails, even after `
 
 The ticket is the test basis, so exploration is not run. The app under test is still the one in `qa-project.env`. Keep every approval stop.
 
-J0. Framework check, as in stage 1b. If the project layer is not set up yet and there is no exploration report, run stage 1 (`qa-explore`) first, because `qa-framework-setup` needs it. App mapping and verification start from the seed, so this must pass before J1b.
+J0. Framework check, as in stage 1b. If the project layer is not set up yet and there is no exploration report, run stage 1 (`qa-explore`) first, because `qa-framework-setup` needs it. App mapping and verification start from the saved session, so this must pass before J1b.
 J1. Read the ticket: skill `qa-jira-ticket`. Output: `doc/jira-<key>-context.md`.
-J1b. Map the ticket onto the app: skill `qa-app-mapping` (run the skill directly with the available MCP tools). Output: `doc/jira-<key>-app-mapping.md`, with the page, locators, current behavior and status for each acceptance criterion, and questions for the product owner.
+J1b. Map the ticket onto the app: skill `qa-app-mapping` (the same instructions the `playwright-test-planner` agent runs; a subagent cannot start another agent, so run the skill here). Output: `doc/jira-<key>-app-mapping.md`, with the page, locators, current behavior and status for each acceptance criterion, and questions for the product owner.
    STOP if the mapping has questions for the product owner: show them, and continue when they are answered or the user says to go on.
 J2. Scenarios: skill `qa-scenarios` on the context file and the app mapping. Output: `doc/jira-<key>-test-scenarios.md`, with IDs prefixed by the ticket key (for example `ABC-123-LOGIN-001`).
    STOP: show the scenarios and wait for approval. After approval, `qa-scenarios` posts the scenario titles as one Jira comment and moves the ticket to `JIRA_STATUS_SCENARIOS_WRITTEN`.

@@ -88,6 +88,7 @@ Known defects: when the scenario is a defect candidate or the app is known to be
 API scenarios go in `e2e/tests/features/api/` and use the `api` project (no browser session), with the `sessionApi` or `appState` fixtures.
 
 ## Step 2b: check new locators in the live app (Playwright CLI)
+## Step 2b: check new locators in the live app (Playwright CLI)
 
 Before the first run, confirm that each new or changed locator finds exactly one element. This removes most locator failures before the fix loop starts. Skip this step in CI, and say so in the report.
 

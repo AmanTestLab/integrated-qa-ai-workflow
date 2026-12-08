@@ -6,8 +6,8 @@ import { STORAGE_STATE } from './auth/roles';
 //   setup  - signs in once and saves the session (auth/auth.setup.ts)
 //   ui     - browser tests, start from the saved session
 //   api    - request-level tests, no browser session
-//   seed   - one setup-only test (seed/seed.spec.ts) that the Playwright test agents run to open
-//            the app from the saved session. It holds no scenario and asserts nothing.
+//   seed   - one setup-only test (seed/seed.spec.ts): a session check that opens the app from the
+//            saved session. It holds no scenario and asserts nothing.
 // Project settings (base URL, viewport, users) come from ../qa-project.env through env/config.ts.
 // Tests run one at a time: the app's state is per browser context, and the reporters expect
 // a stable order in CI.

@@ -31,7 +31,9 @@ Take every scenario whose Status is `Verify`. If a strategy exists, keep only th
 
 Group the selected scenarios by page, so each page is opened once for all its scenarios.
 
-## Browser
+## Browser: Playwright CLI
+
+Use the Playwright CLI, through Bash. It runs the same browser engine as the test suite, so there are no browser tools to load. Two scripts wrap it:
 
 Read `.claude/skills/qa-browser/SKILL.md` first. Use the Playwright CLI (`npx playwright cli -s=qa <command>`, run from `e2e/`). It is the suite's own Playwright, at the suite's viewport, and it starts from the same saved session as the tests.
 

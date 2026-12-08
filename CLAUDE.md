@@ -88,7 +88,7 @@ The stages hand off through the files in `doc/`, never through the chat, so a st
 
 Run these from `e2e/` (Node 22.18 or newer, required by the Allure 3 CLI; CI uses 22):
 
-- `npm ci`, then `npx playwright install chromium`: one-time setup. Settings come from `qa-project.env`, overridden by `e2e/.env` (copy `.env.example`) and environment variables. Without any override the suite runs against `BASE_URL` with the configured test user.
+- `npm ci` (it also installs the Playwright CLI), then `npx playwright install chromium`: one-time setup. Settings come from `qa-project.env`, overridden by `e2e/.env` (copy `.env.example`) and environment variables. Without any override the suite runs against `BASE_URL` with the configured test user.
 - `npm test`: run everything.
 - `npm run test:smoke`, `npm run test:sanity`, `npm run test:feature`: one suite by tag (`@smoke`, `@sanity`, `@feature`).
 - `npm run test:api`: the API project only.

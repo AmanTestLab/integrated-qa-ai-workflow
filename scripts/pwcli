@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run the Playwright CLI that is installed in e2e/, from the repository root.
+#
+# Always running from the root keeps the CLI's output folder (.playwright-cli/, git-ignored) in
+# one place, whatever the caller's working directory is. All arguments go to the CLI unchanged:
+#
+#   scripts/pwcli -s=qa snapshot
+#   scripts/pwcli -s=qa --raw eval "() => location.href"
+#
+# The CLI prints "### Error" and still exits 0 when a command fails, so read its output.
+# Start and stop sessions with scripts/qa_browser.py, which also loads the saved sign-in.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+bin="$root/e2e/node_modules/.bin/playwright-cli"
+
+if [ ! -x "$bin" ]; then
+  echo "The Playwright CLI is not installed. Run: cd e2e && npm ci" >&2
+  exit 1
+fi
+
+cd "$root"
+exec "$bin" "$@"

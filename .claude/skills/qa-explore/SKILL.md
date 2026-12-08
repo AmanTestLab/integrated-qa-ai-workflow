@@ -19,6 +19,7 @@ Explore a web application as a QA engineer would. Produce a report that a scenar
 - Credentials: the standard user from the config (`STANDARD_USERNAME`, `STANDARD_PASSWORD`, which may be set in `e2e/.env` instead), plus any the app publishes or the user supplies in chat. Never invent credentials, and never copy a password into the report.
 
 ## Browser: Playwright CLI
+## Browser: Playwright CLI
 
 Read `.claude/skills/qa-browser/SKILL.md` first. The browser is the suite's Playwright CLI (`npx playwright cli -s=qa <command>`, run from `e2e/`): the same engine as the tests, an isolated in-memory profile, the suite's viewport. Exploration starts signed out, from the start URL.
 
@@ -57,6 +58,7 @@ Use Claude in Chrome only if the user asks for it. Record the tool used in the r
    - Test IDs: the list from `eval`. Note controls that have none.
 6. **Capture network traffic.** After each main action (sign-in, submit, filter, paginate), run `requests` (static files are left out by default). The first call shows the app's API paths; after that, pass `--filter` for them (for example `--filter "/api/"`) so analytics and route prefetches stay out of the output. Record method, path and status for requests to the app's own origin. Ignore static assets and third-party requests. If an action makes no request, record "client-side only". This decides which checks can run at the API layer.
 7. **Capture client storage.** Record the storage keys and the shape of each app value (keys and types, not values). Note which actions change which keys.
+8. **Capture console output.** Run `console warning` on each page. Record errors and warnings.
 8. **Capture console output.** Run `console warning` on each page. Record errors and warnings.
 9. **Capture data.** Record the values shown (balances, dates, statuses) and whether they agree across pages, such as totals that should match their parts.
 10. **Check UI-only features** and label them as such when the page says so. Check dark mode with `run-code` and `page.emulateMedia({ colorScheme: "dark" })`.
