@@ -1,6 +1,6 @@
 ---
 name: qa-heal
-description: Diagnose and repair failing Playwright tests in the e2e suite after a run, using the HTML report, JUnit file, traces and error-context.md, and the Playwright MCP browser to reproduce a failure live when it is available. Works for app-level and Jira-ticket tests. Classifies each failure (locator, data, timing, environment, app defect, unclear), applies the smallest justified fix, re-runs only the failing tests, and writes a heal report under doc/. When every failure is fixed and the final run is green, commits the fixes on a branch and opens a pull request. Use when tests fail in a run or in CI, or when asked to heal, repair or triage failing tests. Not for generating new tests (use qa-generate-test).
+description: Diagnose and repair failing Playwright tests in the e2e suite after a run, using the HTML report, JUnit file, traces and error-context.md, and the Playwright CLI browser (npx playwright cli) to reproduce a failure live when it is available. Works for app-level and Jira-ticket tests. Classifies each failure (locator, data, timing, environment, app defect, unclear), applies the smallest justified fix, re-runs only the failing tests, and writes a heal report under doc/. When every failure is fixed and the final run is green, commits the fixes on a branch and opens a pull request. Use when tests fail in a run or in CI, or when asked to heal, repair or triage failing tests. Not for generating new tests (use qa-generate-test).
 ---
 
 # qa-heal
@@ -24,13 +24,13 @@ Take tests that already exist and are failing, find out why, and either fix the 
 1. **Collect failures.** List each failed test with its scenario ID, file and error. Separate `@defect-check` tests: one that fails with `test.fail` unexpectedly passing means the defect may be fixed, which is a finding, not a failure to heal.
 2. **Re-run each failure once, alone** (`npx playwright test --grep "<ID>"`). A test that passes alone and fails in the suite points to shared state or ordering. Record this.
 3. **Read the evidence** before deciding: the error line, the page snapshot, and the trace when the snapshot is not enough. Compare what the page shows with the scenario's expected result.
-   - **Reproduce live** when the evidence does not settle a locator or test-data failure, and an MCP browser is available (neither is in CI).
-     - Prefer the `playwright-test` server and its debugger. Load `mcp__playwright-test__test_list`, `mcp__playwright-test__test_debug`, `mcp__playwright-test__browser_snapshot`, `mcp__playwright-test__browser_evaluate`, `mcp__playwright-test__browser_generate_locator`, `mcp__playwright-test__browser_console_messages` and `mcp__playwright-test__browser_network_requests` from the configured MCP server. Find the test's ID with `test_list`, then run `test_debug` with that ID and the test's title. The run pauses at the failing line with the live page open, in the exact state the test reached. Inspect it with the browser tools. For a missing element, `browser_generate_locator` on the snapshot ref gives the current locator.
-     - Only diagnose with the debugger. Do not edit the test while it is paused, and apply fixes through steps 5 to 7 below.
-     - If the `playwright-test` server is not available, use the `playwright` server (`mcp__playwright__` tools): clear storage, sign in as the test's user, and repeat the test's steps up to the failing line.
-   - For a locator failure, find the element in `browser_snapshot` and list the page's test IDs with `() => [...document.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))`. A renamed `data-testid` shows up here.
-   - For a test-data failure, read the live value from the snapshot or from the app state (`localStorage` key `CLIENT_STATE_KEY`, when set) before changing `testData/`.
-   - Record what the live check showed in the report's Evidence line, then close the browser.
+   - **Reproduce live** when the evidence does not settle a locator or test-data failure, locally and in CI alike. In CI the `qa-heal.yml` workflow has already installed Chromium and run the `setup` project, so `.auth/standard.json` exists; if it does not, run `npx playwright test --project=setup --retries=0` once, and if the browser still cannot reach the app, record that and rely on the trace. Read `.agents/skills/qa-browser/SKILL.md`, then use the Playwright CLI from `e2e/`:
+     - Start from the test's starting state: for the standard user, `npx playwright cli -s=qa open`, `state-load .auth/standard.json`, `goto` the test's first page; for another role, clear storage and sign in as the test's user. Repeat the test's steps up to the failing line, reading them from the spec and its page class. Each action prints the Playwright code it ran, so it is easy to compare with the test.
+     - To watch the test itself, re-run it with a full trace (`npx playwright test --grep "<ID>" --trace on --retries=0`) and read the trace and `error-context.md`.
+     - Only diagnose live. Do not edit the test during the live check, and apply fixes through steps 5 to 7 below.
+   - For a locator failure, find the element with `snapshot` (or `find`), list the page's test IDs with `eval '() => [...document.querySelectorAll("[data-testid]")].map(e => e.getAttribute("data-testid"))' --raw`, and run `generate-locator <ref>` for the current locator. A renamed `data-testid` shows up here.
+   - For a test-data failure, read the live value from the snapshot or from the app state (`localStorage` key `CLIENT_STATE_KEY`, when set, with `eval`) before changing `testData/`.
+   - Record what the live check showed in the report's Evidence line, then close the browser (`close`).
 4. **Classify** each failure:
 
 | Category | Evidence | Action |

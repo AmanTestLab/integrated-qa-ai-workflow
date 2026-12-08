@@ -48,13 +48,13 @@ STOP and show the list of files to remove, grouped by folder, with the reason fo
 
 ### Step 2: confirm the sign-in live
 
-Use the `playwright` MCP server (`@playwright/mcp`), since the seed cannot start until this skill is done. Use these configured Playwright MCP tools when they are available: `mcp__playwright__browser_navigate`, `mcp__playwright__browser_snapshot`, `mcp__playwright__browser_click`, `mcp__playwright__browser_type`, `mcp__playwright__browser_fill_form`, `mcp__playwright__browser_press_key`, `mcp__playwright__browser_wait_for`, `mcp__playwright__browser_evaluate`, `mcp__playwright__browser_network_requests`, `mcp__playwright__browser_close`.
+Read `.agents/skills/qa-browser/SKILL.md`, then use the Playwright CLI from `e2e/` (`npx playwright cli -s=qa <command>`). There is no saved session yet, so start signed out.
 
-1. Clear storage, open `BASE_URL` + `LOGIN_PATH`, and take a snapshot.
+1. Open `BASE_URL` + `LOGIN_PATH` (`open <url>`; the isolated profile starts with empty storage), and take a snapshot.
 2. Record the controls of the sign-in form: `data-testid` first, then role and accessible name.
-3. Sign in as the standard user. Record the URL after sign-in, the element that shows the user is signed in, and the requests made.
+3. Sign in as the standard user (`fill`, `click`). Record the URL after sign-in, the element that shows the user is signed in, and the requests made (`requests`).
 4. Compare with the exploration report. If they differ, the live result wins. Note the difference in the final report.
-5. Close the browser.
+5. Close the browser (`close`).
 
 Classify the sign-in and act:
 
@@ -103,7 +103,7 @@ If a run fails, read `test-results/**/error-context.md` and the trace before cha
 
 Change one thing per attempt, justified by the evidence. Stop after 3 attempts on the same failure and report what was tried.
 
-When the `playwright-test` MCP server is available, confirm that `planner_setup_page` with project `seed` and seed file `seed/seed.spec.ts` opens `HOME_PATH` signed in. That is how `qa-verify` and `qa-app-mapping` will start.
+Then confirm that the saved session opens `HOME_PATH` signed in from the CLI too: `npx playwright cli -s=qa open`, `state-load .auth/standard.json`, `goto` `BASE_URL` + `HOME_PATH`, and check the URL and the signed-in element. That is how `qa-verify`, `qa-app-mapping` and `qa-generate-test` will start. Close the browser.
 
 ### Step 6: stability
 

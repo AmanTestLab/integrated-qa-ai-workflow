@@ -1,24 +1,6 @@
 # Project Codex MCP configuration. Codex must trust this repository to load it.
-# Update the Playwright viewport with `python3 scripts/qa_config.py --sync-mcp`.
-
-[mcp_servers.playwright]
-command = "npx"
-args = ["-y", "@playwright/mcp@0.0.86", "--isolated", "--viewport-size", "1680x906", "--console-level", "warning", "--output-dir", ".playwright-mcp"]
-startup_timeout_sec = 30
-
-[mcp_servers.playwright-test]
-command = "npx"
-args = ["--prefix", "e2e", "playwright", "run-test-mcp-server", "--config", "e2e/playwright.config.ts", "--headless"]
-startup_timeout_sec = 60
-
-[mcp_servers.playwright-test.tools.browser_evaluate]
-approval_mode = "approve"
-
-[mcp_servers.playwright-test.tools.browser_click]
-approval_mode = "approve"
-
-[mcp_servers.playwright-test.tools.browser_close]
-approval_mode = "approve"
+# The browser is the Playwright CLI (`npx playwright cli`, run from e2e/), not an MCP server.
+# Its viewport is in e2e/.playwright/cli.config.json (`python3 scripts/qa_config.py --sync-cli`).
 
 [mcp_servers.jira]
 url = "https://mcp.atlassian.com/v1/mcp"

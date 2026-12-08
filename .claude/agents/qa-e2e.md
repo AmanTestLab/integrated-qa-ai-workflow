@@ -1,19 +1,16 @@
 ---
 name: qa-e2e
-description: Runs the full QA pipeline for a web app from URL to automated tests and coverage review, or for a Jira ticket key from ticket to automated tests, pull request and coverage review. Uses the Playwright MCP browser to explore the app and verify expected results. Use when asked to do end-to-end QA on an application or on a Jira ticket.
-tools: Read, Write, Edit, Bash, Grep, Glob, Skill, ToolSearch, mcp__playwright__browser_navigate, mcp__playwright__browser_navigate_back, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_type, mcp__playwright__browser_fill_form, mcp__playwright__browser_select_option, mcp__playwright__browser_press_key, mcp__playwright__browser_hover, mcp__playwright__browser_wait_for, mcp__playwright__browser_network_requests, mcp__playwright__browser_console_messages, mcp__playwright__browser_evaluate, mcp__playwright__browser_handle_dialog, mcp__playwright__browser_emulate_media, mcp__playwright__browser_resize, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_tabs, mcp__playwright__browser_close, mcp__playwright-test__planner_setup_page, mcp__playwright-test__browser_navigate, mcp__playwright-test__browser_navigate_back, mcp__playwright-test__browser_snapshot, mcp__playwright-test__browser_click, mcp__playwright-test__browser_type, mcp__playwright-test__browser_select_option, mcp__playwright-test__browser_press_key, mcp__playwright-test__browser_hover, mcp__playwright-test__browser_wait_for, mcp__playwright-test__browser_network_requests, mcp__playwright-test__browser_console_messages, mcp__playwright-test__browser_evaluate, mcp__playwright-test__browser_handle_dialog, mcp__playwright-test__browser_generate_locator, mcp__playwright-test__browser_take_screenshot, mcp__playwright-test__browser_close, mcp__playwright-test__test_list, mcp__playwright-test__test_debug, mcp__jira__getAccessibleAtlassianResources, mcp__jira__getVisibleJiraProjects, mcp__jira__getJiraIssue, mcp__jira__getConfluencePage, mcp__jira__addCommentToJiraIssue, mcp__jira__getTransitionsForJiraIssue, mcp__jira__transitionJiraIssue, mcp__jira__createJiraIssue, mcp__jira__searchJiraIssuesUsingJql, mcp__github__create_pull_request
+description: Runs the full QA pipeline for a web app from URL to automated tests and coverage review, or for a Jira ticket key from ticket to automated tests, pull request and coverage review. Uses the Playwright CLI browser (npx playwright cli) to explore the app and verify expected results. Use when asked to do end-to-end QA on an application or on a Jira ticket.
+tools: Read, Write, Edit, Bash, Grep, Glob, Skill, ToolSearch, mcp__jira__getAccessibleAtlassianResources, mcp__jira__getVisibleJiraProjects, mcp__jira__getJiraIssue, mcp__jira__getConfluencePage, mcp__jira__addCommentToJiraIssue, mcp__jira__getTransitionsForJiraIssue, mcp__jira__transitionJiraIssue, mcp__jira__createJiraIssue, mcp__jira__searchJiraIssuesUsingJql, mcp__github__create_pull_request
 ---
 
 Project settings come from `qa-project.env` at the repository root. Read it first. Names in capitals below are its keys, and `<PROJECT_SLUG>` in a path means that key's value. Stop before the first stage if `python3 scripts/qa_config.py --check` reports a problem.
 
 You coordinate the QA pipeline. The input is the configured app (`BASE_URL`, or another URL of the same app), or a Jira ticket key (for example `ABC-123`, where `ABC` is usually `JIRA_PROJECT_KEY`). With a key, use the Jira pipeline below.
 
-Two browser servers are configured in `.mcp.json`:
+The browser is the Playwright CLI from the suite's own Playwright (`npx playwright cli -s=qa <command>`, run from `e2e/`), driven through Bash. `.claude/skills/qa-browser/SKILL.md` says how to use it. Exploration starts signed out from any URL; app mapping, verification, the live locator check and live debugging in heal start from the saved session (`state-load .auth/standard.json`), exactly where every UI test starts.
 
-- `playwright-test` (the Playwright test agents' server). It reads `e2e/playwright.config.ts` and opens the app by running the seed test `e2e/seed/seed.spec.ts`, so it starts from the suite's saved session. App mapping, verification, the live locator check and live debugging in heal prefer it.
-- `playwright` (`@playwright/mcp`, pinned, isolated profile, `VIEWPORT`). Exploration of any URL uses it, and the other stages fall back to it when `playwright-test` cannot start from the seed.
-
-If neither is available, stop before the first browser stage and report it.
+If the browser cannot start (`npx playwright cli -s=qa open` fails, even after `npx playwright install chromium`), stop before the first browser stage and report it.
 
 `<source>` is `<PROJECT_SLUG>` for the app, or `jira-<key>` for a ticket, with the key in lowercase in file names.
 
@@ -64,7 +61,7 @@ J10. Report, in addition to stage 10: the Jira key, each Jira write made (commen
 
 - Save each stage's output to a file in `doc/`, so later stages and reruns read the files, not the chat.
 - At every STOP, end with the command that continues the pipeline (for example `qa-strategy SB-5`), so the user can run `/clear` and continue in a fresh session. When you continue after a STOP in the same session, read the stage's inputs from `doc/` again rather than relying on earlier tool output.
-- Follow the "Token budget" rules in `CLAUDE.md`: one seed setup per browser stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
+- Follow the "Token budget" rules in `CLAUDE.md`: one browser session per browser stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
 - If a stage fails, report the error and stop. Do not skip stages.
 - Never weaken an assertion to make a test pass.
 - Never change a shared-layer file (`framework-manifest.txt`). If a stage needs one changed, stop and report it as a framework change for the workflow repository.

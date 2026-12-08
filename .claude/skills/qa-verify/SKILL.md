@@ -1,6 +1,6 @@
 ---
 name: qa-verify
-description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright MCP browser, and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
+description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright CLI browser (npx playwright cli), and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
 ---
 
 # qa-verify
@@ -33,48 +33,37 @@ Group the selected scenarios by page, so each page is opened once for all its sc
 
 ## Browser
 
-Prefer the `playwright-test` MCP server (the Playwright test agents' server). It opens the page by running the suite's seed test, so it starts from the same saved session, base URL and viewport as the tests. Load its tools in one ToolSearch call:
+Read `.claude/skills/qa-browser/SKILL.md` first. Use the Playwright CLI (`npx playwright cli -s=qa <command>`, run from `e2e/`). It is the suite's own Playwright, at the suite's viewport, and it starts from the same saved session as the tests.
 
-`select:mcp__playwright-test__planner_setup_page,mcp__playwright-test__browser_navigate,mcp__playwright-test__browser_snapshot,mcp__playwright-test__browser_click,mcp__playwright-test__browser_type,mcp__playwright-test__browser_select_option,mcp__playwright-test__browser_press_key,mcp__playwright-test__browser_wait_for,mcp__playwright-test__browser_network_requests,mcp__playwright-test__browser_console_messages,mcp__playwright-test__browser_evaluate,mcp__playwright-test__browser_handle_dialog,mcp__playwright-test__browser_take_screenshot,mcp__playwright-test__browser_close`
+Open the browser once, before the first scenario: `open`, `state-load .auth/standard.json`, `goto` `BASE_URL` + `HOME_PATH`. If the session cannot load, run `npx playwright test --project=setup --retries=0` once; if that fails too, clear storage and sign in through the login page, and record it in the report.
 
-Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts` once, before the first scenario. It prints the whole page, so do not call it again to reset. When `CLIENT_STATE_KEY` is set, save the seed state right after it: `() => sessionStorage.setItem('qa-seed-backup', localStorage.getItem('<CLIENT_STATE_KEY>'))`. To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, restore it with `() => localStorage.setItem('<CLIENT_STATE_KEY>', sessionStorage.getItem('qa-seed-backup'))` and navigate to the scenario's start page. Call `planner_setup_page` again only when there is no `CLIENT_STATE_KEY`, or after a scenario signed in as another role.
+To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, use the reset in `qa-browser`: `localstorage-clear`, `sessionstorage-clear`, `state-load .auth/standard.json`, then `goto` the scenario's start page. For another role, clear storage (and `cookie-clear`) and sign in as that role through the login page.
 
-If that server is not available or setup fails (for example the e2e config cannot load), use the `playwright` server (`@playwright/mcp`): the same tool names under `mcp__playwright__`, plus `mcp__playwright__browser_fill_form`. Start each scenario by clearing storage and signing in through the login page. Record which server was used in the report.
+If the browser cannot start at all, stop and say so. Do not fall back to guessing expected results.
 
-If neither server is available, stop and say so. Do not fall back to guessing expected results.
-
-| Need | Tool |
+| Need | Command |
 |---|---|
-| Page structure, element refs, exact visible text | `browser_snapshot` |
-| Act on an element | `browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key` (use the `ref` from the latest snapshot) |
-| Wait for a result | `browser_wait_for` with the text that should appear or disappear. Never a fixed time. |
-| Requests the action made | `browser_network_requests` with `static: false` and a `filter` for the app's requests |
-| JavaScript errors and warnings | `browser_console_messages` |
-| Client state, test IDs, counts | `browser_evaluate` |
-| A dialog that opens | `browser_handle_dialog`: record its message, then dismiss it. Never accept a destructive dialog. |
-| Layout questions only | `browser_take_screenshot` |
+| Page structure, element refs, exact visible text | `snapshot`, or `find "<text>"` |
+| Act on an element | `click`, `fill`, `type`, `select`, `press` (a ref from the latest snapshot, or a `data-testid` selector) |
+| Wait for a result | Actions wait for the page to settle; for a specific text, `run-code` with `waitFor()`. Never a fixed time. |
+| Requests the action made | `requests --filter "<app API pattern>"` |
+| JavaScript errors and warnings | `console warning` |
+| Client state, test IDs, counts | `eval '<function>' --raw` |
+| A dialog that opens | Record its message from the action's output, then `dialog-dismiss`. Never accept a destructive dialog. |
+| Layout questions only | `screenshot` |
 
-Useful `browser_evaluate` functions:
+Useful `eval` functions:
 
-- Reset to the seed state: `() => { localStorage.clear(); sessionStorage.clear(); }`, then navigate to the login page and sign in again.
-- Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `() => Object.keys(JSON.parse(localStorage.getItem('<CLIENT_STATE_KEY>') || '{}'))`.
-- Count matches for a test ID: `() => document.querySelectorAll('[data-testid="<id>"]').length`.
+- Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `'() => Object.keys(JSON.parse(localStorage.getItem("<CLIENT_STATE_KEY>") || "{}"))'`.
+- Count matches for a test ID: `'() => document.querySelectorAll("[data-testid=\"<id>\"]").length'`.
 
-### Keep tool output small
-
-Browser output is the largest cost of this skill. These rules cut it without losing evidence:
-
-- Read values with one `browser_evaluate` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new full-page `browser_snapshot`. Batch several reads, or several clicks on links that only navigate, into one call.
-- When refs are needed, snapshot only the region: `browser_snapshot` with `target` set to the page's root test ID. Take a full-page snapshot once per new page.
-- Actions return a link to a snapshot file. Do not open it unless the next step needs its refs.
-- Call `browser_network_requests` with `static: false` and a `filter` for the app's own requests (for example `/api/`). Leave out analytics and route prefetches.
-- Call `browser_console_messages` with `level: "error"` (or `"warning"` when warnings matter).
+Follow the "Keep output small" rules in `qa-browser`: one `eval --raw` for the values a report needs instead of a new full-page snapshot, region snapshots or `find` after the first full snapshot per page, filtered `requests`, and do not open the snapshot files that actions link to.
 
 ## Procedure
 
 For each page group:
 
-1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), restore the saved seed state as described under Browser (on the fallback server, clear storage and sign in). For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
+1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), reset to the seed state as described under Browser. For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
 2. **Run the scenario's steps** as written. Use the snapshot refs. Prefer elements that carry a `data-testid`.
 3. **Observe** right after the action:
    - Visible result: the exact text from a fresh snapshot, and where it appears.
@@ -94,7 +83,7 @@ For each page group:
 
 For a Jira source, the ticket's requirement wins over the app's behavior. A mismatch with the ticket is a `Defect candidate`, not a `Corrected`.
 
-5. **Close the browser** with `browser_close` when all groups are done.
+5. **Close the browser** with `close` when all groups are done.
 
 ## Report
 
@@ -104,7 +93,7 @@ Write `doc/<source>-verification-YYYY-MM-DD-HHMM.md` (new file per run):
 # <Source> - Verification Report
 - Generated: <date time>
 - Scenarios file: doc/<source>-test-scenarios.md
-- Browser: playwright-test server from the seed test, or @playwright/mcp fallback, and why
+- Browser: Playwright CLI from the saved seed session, or sign-in through the login page, and why
 - Result: confirmed N, corrected N, defect candidates N, re-layer N, not observable N, skipped N
 
 ## Proposed changes

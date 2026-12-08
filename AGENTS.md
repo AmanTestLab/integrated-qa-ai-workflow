@@ -23,6 +23,6 @@ This repository contains an AI-assisted QA workflow and Playwright + TypeScript 
 
 Repo-local skills are in `.agents/skills/`. Use the relevant `qa-*` skill for a requested workflow stage. `qa-e2e` describes the complete pipeline. The Claude Code equivalents remain under `.claude/`.
 
-## MCP tools
+## Browser and MCP tools
 
-The QA workflow uses the Playwright, Jira, and GitHub MCP servers. See `README.md` for Codex setup. Use the MCP tools available in the current Codex session; tool names and availability may differ from Claude Code. If a required server or tool is unavailable, report it and use the documented fallback where possible.
+The browser is the Playwright CLI from the suite's own Playwright (`npx playwright cli -s=qa <command>`, run from `e2e/`), not an MCP server. `.agents/skills/qa-browser/SKILL.md` says how to use it. The QA workflow uses the Jira and GitHub MCP servers. See `README.md` for Codex setup. Use the MCP tools available in the current Codex session; tool names and availability may differ from Claude Code. If a required server or tool is unavailable, report it and use the documented fallback where possible.

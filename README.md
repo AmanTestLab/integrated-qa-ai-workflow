@@ -26,9 +26,9 @@ Run the whole pipeline with the `qa-e2e` skill: give it the app (`BASE_URL`) or 
 
 ## Codex setup
 
-Codex reads repository guidance from `AGENTS.md`, discovers workflow stages under `.agents/skills/`, and loads project MCP servers from `.codex/config.toml` when the repository is trusted. Start Codex in this repository and trust it when prompted. Install Node.js 22 and run `cd e2e && npm ci` so the Playwright MCP servers can start. Authenticate Jira with `codex mcp login jira`, and set `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment available to Codex. Review MCP write permissions before using skills that post to Jira or create pull requests. If the viewport changes, run `python3 scripts/qa_config.py --sync-mcp` and restart Codex.
+Codex reads repository guidance from `AGENTS.md`, discovers workflow stages under `.agents/skills/`, and loads project MCP servers (Jira and GitHub) from `.codex/config.toml` when the repository is trusted. Start Codex in this repository and trust it when prompted. Install Node.js 22 and run `cd e2e && npm ci && npx playwright install chromium`, so the Playwright CLI browser (`npx playwright cli`) can start. Authenticate Jira with `codex mcp login jira`, and set `GITHUB_PERSONAL_ACCESS_TOKEN` in the environment available to Codex. Review MCP write permissions before using skills that post to Jira or create pull requests. If the viewport changes, run `python3 scripts/qa_config.py --sync-cli`.
 
-The MCP server definitions are project-scoped; credentials are not committed. The `playwright-test` MCP server depends on local `e2e` dependencies and saved sign-in state. Tool availability can vary by Codex client, so a stage reports unavailable MCP tooling and uses its documented fallback when possible.
+The MCP server definitions are project-scoped; credentials are not committed. The browser is not an MCP server: every stage drives the Playwright CLI through the shell, as `.agents/skills/qa-browser/SKILL.md` (Codex) and `.claude/skills/qa-browser/SKILL.md` (Claude Code) describe. It needs the local `e2e` dependencies, and the stages that start signed in need the saved session from `npx playwright test --project=setup`.
 
 ## Project configuration: `qa-project.env`
 
@@ -36,7 +36,7 @@ The MCP server definitions are project-scoped; credentials are not committed. Th
 |---|---|
 | `PROJECT_NAME`, `PROJECT_SLUG` | Display name, and the prefix of `doc/` file names |
 | `BASE_URL`, `LOGIN_PATH`, `HOME_PATH` | App under test, its sign-in page, and the page a signed-in user lands on |
-| `VIEWPORT` | Browser size for the suite and the MCP browsers |
+| `VIEWPORT` | Browser size for the suite and the Playwright CLI browser |
 | `STANDARD_USERNAME`, `STANDARD_PASSWORD` | Test user for the sign-in setup (put real ones in `e2e/.env` and CI secrets, not here) |
 | `CLIENT_STATE_KEY` | `localStorage` key holding the app's data, if any (read by the `appState` fixture) |
 | `GIT_BASE_BRANCH` | Branch pull requests target |
@@ -49,7 +49,7 @@ Precedence: environment variables, then `e2e/.env` (git-ignored), then `qa-proje
 ```bash
 python3 scripts/qa_config.py            # show the settings (secrets masked)
 python3 scripts/qa_config.py --check    # validate them
-python3 scripts/qa_config.py --sync-mcp # sync VIEWPORT into both MCP configs, then restart the agent
+python3 scripts/qa_config.py --sync-cli # write VIEWPORT into e2e/.playwright/cli.config.json
 ```
 
 ## Shared layer and project layer
@@ -68,7 +68,7 @@ The framework needs three project adapters, which `qa-framework-setup` writes: `
 ## Adopting for a new project
 
 1. Create the project repository from this one (copy or GitHub template). Add this workflow repository as a remote named `upstream`, so framework updates can be pulled later.
-2. Edit `qa-project.env`: name, slug, URLs, viewport, Jira site and project, status names, base branch. Leave real passwords blank there and set them in `e2e/.env`. Run `python3 scripts/qa_config.py --check`, then `--sync-mcp` if the viewport changed.
+2. Edit `qa-project.env`: name, slug, URLs, viewport, Jira site and project, status names, base branch. Leave real passwords blank there and set them in `e2e/.env`. Run `python3 scripts/qa_config.py --check`, then `--sync-cli` if the viewport changed.
 3. Explore the new app with `qa-explore`. The report records its routes, sign-in, roles, test IDs, network calls and storage.
 4. Run `qa-framework-setup`. It lists the previous project's files for your approval and removes them, writes the sign-in adapter, roles, project fixtures, test data and `PROJECT.md` from the exploration report, and iterates until the `setup` and `seed` projects pass. Then it opens a pull request.
 5. Continue with the pipeline (`qa-scenarios`, `qa-strategy`, `qa-verify`, `qa-generate-test`), or run the `qa-e2e` skill, which does these stages with approval stops.

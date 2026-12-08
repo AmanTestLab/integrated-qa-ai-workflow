@@ -87,16 +87,15 @@ Known defects: when the scenario is a defect candidate or the app is known to be
 
 API scenarios go in `e2e/tests/features/api/` and use the `api` project (no browser session), with the `sessionApi` or `appState` fixtures.
 
-## Step 2b: check new locators in the live app (Playwright MCP)
+## Step 2b: check new locators in the live app (Playwright CLI)
 
-Before the first run, confirm that each new or changed locator finds exactly one element. This removes most locator failures before the fix loop starts. Skip this step when the Playwright MCP server is not available (for example in CI), and say so in the report.
+Before the first run, confirm that each new or changed locator finds exactly one element. This removes most locator failures before the fix loop starts. Skip this step in CI, and say so in the report.
 
-1. Prefer the `playwright-test` server. Load `mcp__playwright-test__planner_setup_page`, `mcp__playwright-test__browser_navigate`, `mcp__playwright-test__browser_snapshot`, `mcp__playwright-test__browser_click`, `mcp__playwright-test__browser_type`, `mcp__playwright-test__browser_evaluate`, `mcp__playwright-test__browser_generate_locator` and `mcp__playwright-test__browser_close` in one ToolSearch call. Call `planner_setup_page` with `project` `seed` and `seedFile` `seed/seed.spec.ts`; the browser starts signed in, like the tests.
-   If that server is unavailable or setup fails, use the `playwright` server: the same tools under `mcp__playwright__` (no `browser_generate_locator`). Clear storage (`() => { localStorage.clear(); sessionStorage.clear(); }`) and sign in as the scenario's user.
+1. Read `.claude/skills/qa-browser/SKILL.md`. From `e2e/`, start from the seed state: `npx playwright cli -s=qa open`, `state-load .auth/standard.json`, `goto` `BASE_URL` + `HOME_PATH`. The browser starts signed in, like the tests. For another role, clear storage and sign in as the scenario's user.
 2. Open the page. Reach a dialog or later step the same way the test will.
-3. For each element the test uses, call `browser_generate_locator` with its snapshot ref. Compare the result with the page-class locator. Prefer the page class's `data-testid` locator when both match the same element; adopt the generated one when the page class has none.
-4. For all the `getByTestId('<id>')` locators at once, run one `browser_evaluate` that returns a count per ID, for example `() => Object.fromEntries(['<id1>', '<id2>'].map((id) => [id, document.querySelectorAll(`[data-testid="${id}"]`).length]))`. It must be `1`, or the count the test expects. For each role or label locator, confirm the role and accessible name appear once in `browser_snapshot`.
-5. Fix any locator that finds 0 or more than 1 element in the page class before running. Close the browser.
+3. For each element the test uses, run `generate-locator <ref>` with its snapshot ref. Compare the result with the page-class locator. Prefer the page class's `data-testid` locator when both match the same element; adopt the generated one when the page class has none.
+4. For all the `getByTestId('<id>')` locators at once, run one `eval --raw` that returns a count per ID, for example `'() => Object.fromEntries(["<id1>", "<id2>"].map(id => [id, document.querySelectorAll("[data-testid=\"" + id + "\"]").length]))'`. It must be `1`, or the count the test expects. For each role or label locator, confirm the role and accessible name appear once in `snapshot` (or `find`).
+5. Fix any locator that finds 0 or more than 1 element in the page class before running. Close the browser (`close`).
 
 If the ticket has `doc/jira-<key>-app-mapping.md`, start from the locators it recorded for each criterion.
 

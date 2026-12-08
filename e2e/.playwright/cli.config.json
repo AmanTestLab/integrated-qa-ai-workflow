@@ -1,0 +1,19 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "isolated": true,
+    "launchOptions": {
+      "headless": true
+    },
+    "contextOptions": {
+      "viewport": {
+        "width": 1680,
+        "height": 906
+      }
+    }
+  },
+  "console": {
+    "level": "warning"
+  },
+  "outputDir": "../.playwright-cli"
+}

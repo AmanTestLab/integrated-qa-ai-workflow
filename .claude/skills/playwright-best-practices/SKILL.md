@@ -352,14 +352,14 @@ console.log(`Seats before: ${before}, after: ${after}`);
 ```
 
 ### Probe Selectors and Values
-Use the Playwright MCP browser first. It runs the same engine as the suite, with an isolated profile at the suite's viewport (see `.mcp.json`):
+Use the Playwright CLI first (`npx playwright cli -s=qa <command>`, from `e2e/`; see `.claude/skills/qa-browser/SKILL.md`). It is the suite's own Playwright, with an isolated profile at the suite's viewport (`e2e/.playwright/cli.config.json`):
 
-- `browser_snapshot`: roles, accessible names and visible text, to choose a role locator.
-- `browser_evaluate` with `() => [...document.querySelectorAll('[data-testid]')].map(e => e.getAttribute('data-testid'))`: the test IDs on the page.
-- `browser_evaluate` with `() => document.querySelectorAll('[data-testid="<id>"]').length`: confirm a locator matches exactly one element.
-- `browser_network_requests` and `browser_console_messages`: requests and errors an action causes.
-
-Inside this repository, prefer the `playwright-test` server: `planner_setup_page` with the `seed` project starts the browser from the saved session, `browser_generate_locator` returns the recommended locator for a snapshot element, and `test_debug` pauses a failing test at its failing line.
+- `state-load .auth/standard.json`, then `goto`: start from the saved session, like the tests.
+- `snapshot`: roles, accessible names and visible text, to choose a role locator.
+- `generate-locator <ref>`: the recommended locator for a snapshot element.
+- `eval '() => [...document.querySelectorAll("[data-testid]")].map(e => e.getAttribute("data-testid"))' --raw`: the test IDs on the page.
+- `eval '() => document.querySelectorAll("[data-testid=\"<id>\"]").length' --raw`: confirm a locator matches exactly one element.
+- `requests --filter "/api/"` and `console error`: requests and errors an action causes.
 
 `qa-explore`, `qa-app-mapping`, `qa-verify`, `qa-generate-test` (Step 2b) and `qa-heal` use these. Use `scripts/capture/` only for repeatable probes that need a script. Those scripts are not part of the suite and must not be imported by specs.
 

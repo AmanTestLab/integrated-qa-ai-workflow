@@ -196,7 +196,7 @@ def cmd_sync(args):
         git("checkout", ref, "--", *to_copy)
     for d in to_delete:
         git("rm", "-q", "--", d)
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "qa_config.py"), "--sync-mcp"], cwd=ROOT)
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "qa_config.py"), "--sync-cli"], cwd=ROOT)
     print(git("diff", "--cached", "--stat") or "The shared layer already matched upstream.")
     print("Not committed. Next: cd e2e && npm ci && npm run typecheck && npm test, and "
           "python3 scripts/qa_framework.py verify. Then commit as 'chore(framework): sync from "
