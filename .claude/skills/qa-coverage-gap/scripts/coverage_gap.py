@@ -31,7 +31,10 @@ import qa_config  # noqa: E402
 
 ID = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+"
 ROW_RE = re.compile(rf"^\|\s*({ID})\s*\|\s*(P[1-3])\s*\|\s*([^|]+?)\s*\|\s*(.+?)\s*\|", re.M)
-SPEC_RE = re.compile(r"\btest(?:\.\w+)?\(\s*(['\"`])([^'\"`\n]+)\1")
+# Start of a test call: test(...) and its modifiers. test.describe(...) is excluded, so a
+# describe block titled with a ticket key (for example "SB-10 Search ...") is not read as a test.
+# The title is read by read_string_literal, so quotes and apostrophes inside it do not end it early.
+TEST_CALL = re.compile(r"\btest(?:\.(?:only|skip|fail|fixme|slow))?\(\s*")
 ID_AT_START = re.compile(rf"^({ID})\b")
 OUTCOME = {"expected": "passed", "unexpected": "failed", "flaky": "flaky", "skipped": "skipped"}
 # Worst-first ordering used when one ID appears in several projects or retries.
@@ -61,14 +64,44 @@ def parse_scenarios(path):
     return rows
 
 
+def read_string_literal(text, pos):
+    """Return (value, end) for a '...', "..." or `...` literal starting at pos, or None.
+
+    Handles backslash escapes, so an escaped quote stays inside the title. A single- or
+    double-quoted literal cannot span a line break, so an unterminated one returns None.
+    """
+    if pos >= len(text) or text[pos] not in "'\"`":
+        return None
+    quote = text[pos]
+    escapes = {"n": "\n", "t": "\t"}
+    out = []
+    i = pos + 1
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and i + 1 < len(text):
+            out.append(escapes.get(text[i + 1], text[i + 1]))
+            i += 2
+            continue
+        if c == quote:
+            return "".join(out), i + 1
+        if c == "\n" and quote != "`":
+            return None
+        out.append(c)
+        i += 1
+    return None
+
+
 def parse_specs(spec_dir):
     """Return {id: [ {title, file, line} ]} for every test whose title starts with an ID."""
     found = {}
     files = sorted(spec_dir.rglob("*.spec.ts"))
     for f in files:
         text = f.read_text(encoding="utf-8")
-        for m in SPEC_RE.finditer(text):
-            title = m.group(2).strip()
+        for m in TEST_CALL.finditer(text):
+            literal = read_string_literal(text, m.end())
+            if literal is None:
+                continue
+            title = literal[0].strip()
             idm = ID_AT_START.match(title)
             if not idm:
                 continue
