@@ -13,6 +13,7 @@ Usage (from anywhere):
 
 Standard library only.
 """
+import json
 import os
 import re
 import sys
