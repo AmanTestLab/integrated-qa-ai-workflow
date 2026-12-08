@@ -6,6 +6,7 @@ import { TransferPage } from '../pages/TransferPage';
 import { BillPayPage } from '../pages/BillPayPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { SendMoneyPage } from '../pages/SendMoneyPage';
+import { TransactionsPage } from '../pages/TransactionsPage';
 import { BankStateApi } from '../api/BankStateApi';
 
 // Project fixtures. `loginPage` is required by the framework's auth setup. Add one fixture per
@@ -18,6 +19,7 @@ type ProjectFixtures = {
   billPayPage: BillPayPage;
   notificationsPage: NotificationsPage;
   sendMoneyPage: SendMoneyPage;
+  transactionsPage: TransactionsPage;
   appState: BankStateApi;
 };
 
@@ -42,6 +44,9 @@ export const test = framework.extend<ProjectFixtures>({
   },
   sendMoneyPage: async ({ page }, use) => {
     await use(new SendMoneyPage(page));
+  },
+  transactionsPage: async ({ page }, use) => {
+    await use(new TransactionsPage(page));
   },
   appState: async ({ page }, use) => {
     await use(new BankStateApi(page));
