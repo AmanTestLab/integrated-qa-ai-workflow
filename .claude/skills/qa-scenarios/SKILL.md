@@ -104,3 +104,4 @@ Each scenario title begins with its tag, for example `[NEG] Sign in with wrong p
 - Write expected results as observable outcomes: a message, a URL, a value, a status code, or a state.
 - No automation code. No selectors. That belongs to the automation stage.
 - Keep it reviewable: a human should be able to scan the IDs, tags, and statuses in under a minute.
+- Create only 5 test scenarios

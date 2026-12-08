@@ -4,7 +4,6 @@ playwright-report/
 blob-report/
 .auth/
 .playwright-cli/
-.playwright-mcp/
 test-results-changed/
 e2e/allure-report/
 e2e/allure-results/

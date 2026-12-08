@@ -1,23 +1,15 @@
 ---
-description: Runs the full QA pipeline for a web app from URL to automated tests and coverage review, or for a Jira ticket key from ticket to automated tests, pull request and coverage review. Uses the Playwright CLI browser to explore the app and verify expected results. Use when asked to do end-to-end QA on an application or on a Jira ticket.
-mode: subagent
-tools:
-  bash: true
-  edit: true
-  github_*: true
-  glob: true
-  grep: true
-  jira_*: true
-  read: true
-  skill: true
-  write: true
+name: qa-e2e
+description: Runs the full QA pipeline for a web app from URL to automated tests and coverage review, or for a Jira ticket key from ticket to automated tests, pull request and coverage review. Uses the Playwright CLI browser (npx playwright cli) to explore the app and verify expected results. Use when asked to do end-to-end QA on an application or on a Jira ticket.
 ---
 
 Project settings come from `qa-project.env` at the repository root. Read it first. Names in capitals below are its keys, and `<PROJECT_SLUG>` in a path means that key's value. Stop before the first stage if `python3 scripts/qa_config.py --check` reports a problem.
 
 You coordinate the QA pipeline. The input is the configured app (`BASE_URL`, or another URL of the same app), or a Jira ticket key (for example `ABC-123`, where `ABC` is usually `JIRA_PROJECT_KEY`). With a key, use the Jira pipeline below.
 
-The browser is the Playwright CLI, run through Bash: `python3 scripts/qa_browser.py start` opens a session from the suite's saved session, and `scripts/pwcli -s=qa <command>` drives it. The skills spell out the commands. If the CLI is not installed (`cd e2e && npm ci`), stop before the first browser stage and report it.
+The browser is the Playwright CLI from the suite's own Playwright (`npx playwright cli -s=qa <command>`, run from `e2e/`), driven through the shell. `.agents/skills/qa-browser/SKILL.md` says how to use it. Exploration starts signed out from any URL; app mapping, verification, the live locator check and live debugging in heal start from the saved session (`state-load .auth/standard.json`), exactly where every UI test starts.
+
+If the browser cannot start (`npx playwright cli -s=qa open` fails, even after `npx playwright install chromium`), stop before the first browser stage and report it.
 
 `<source>` is `<PROJECT_SLUG>` for the app, or `jira-<key>` for a ticket, with the key in lowercase in file names.
 
@@ -67,8 +59,8 @@ J10. Report, in addition to stage 10: the Jira key, each Jira write made (commen
 ## Rules
 
 - Save each stage's output to a file in `doc/`, so later stages and reruns read the files, not the chat.
-- At every STOP, end with the command that continues the pipeline (for example `qa-strategy SB-5`), so the user can run `/clear` and continue in a fresh session. When you continue after a STOP in the same session, read the stage's inputs from `doc/` again rather than relying on earlier tool output.
-- Follow the "Token budget" rules in `CLAUDE.md`: one browser session per stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
+- At every STOP, state the next stage and its input (for example `qa-strategy SB-5`), so the user can continue in a fresh Codex thread. When you continue after a STOP in the same session, read the stage's inputs from `doc/` again rather than relying on earlier tool output.
+- Follow the "Token budget" rules in `AGENTS.md`: one browser session per browser stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
 - If a stage fails, report the error and stop. Do not skip stages.
 - Never weaken an assertion to make a test pass.
 - Never change a shared-layer file (`framework-manifest.txt`). If a stage needs one changed, stop and report it as a framework change for the workflow repository.

@@ -16,8 +16,8 @@ A Jira ticket key (for example `ABC-123`, in project `JIRA_PROJECT_KEY`) can rep
 
 - `qa-project.env` (committed): the project settings. Plain `KEY=value` lines, no quotes or inline comments. No real secrets.
 - `e2e/.env` (git-ignored, from `e2e/.env.example`): local overrides and secrets. Environment variables win over both; a blank value falls through to the next source.
-- Readers: `e2e/env/config.ts` (the suite), `scripts/qa_config.py` (coverage script, CI, browser sessions), and the skills and agents.
-- `VIEWPORT` is read from this file whenever `scripts/qa_browser.py start` opens a browser session, so changing it needs no sync and no restart.
+- Readers: `e2e/env/config.ts` (the suite), `scripts/qa_config.py` (coverage script, CI, browser CLI config sync), and the skills and agents.
+- After changing `VIEWPORT`, run `python3 scripts/qa_config.py --sync-cli` and `npx playwright cli close-all` (from `e2e/`), so the CLI browser matches the suite.
 - To point the workflow at another project, follow "Adopting for a new project" in `README.md`; the `qa-framework-setup` skill does the e2e part.
 
 ## Shared layer and project layer
@@ -29,7 +29,7 @@ A Jira ticket key (for example `ABC-123`, in project `JIRA_PROJECT_KEY`) can rep
 
 ## Repository layout
 
-- `.claude/skills/`: one skill per workflow stage (see below).
+- `.claude/skills/`: one skill per workflow stage (see below), plus `qa-browser`, the shared guide to the CLI browser.
 - `.claude/agents/qa-e2e.md`: the `qa-e2e` agent. It runs the stages in order, or the Jira branch when a ticket key is given.
 - `.claude/agents/playwright-test-planner.md`: the Playwright test planner, customized for Jira requirement analysis. It runs the `qa-app-mapping` skill. The stock Playwright generator and healer agents are not installed (see Browser).
 - `doc/`: stage outputs. Files are named by source (see Naming).
@@ -37,7 +37,8 @@ A Jira ticket key (for example `ABC-123`, in project `JIRA_PROJECT_KEY`) can rep
 - `.github/workflows/`: `e2e.yml` (test runs) and `qa-heal.yml` (automated repair).
 - `qa-project.env`: the project settings (see above). `scripts/qa_config.py` reads and checks them.
 - `PROJECT.md`: facts about the current app. `framework-manifest.txt`: the shared-layer paths; `scripts/qa_framework.py` verifies, lists and syncs them.
-- `.mcp.json`: MCP servers `jira` (Atlassian) and `github`. The browser is the Playwright CLI (`scripts/pwcli`, `scripts/qa_browser.py`), not an MCP server.
+- `.mcp.json`: MCP servers `jira` (Atlassian) and `github`. The browser is not an MCP server (see Browser).
+- `e2e/.playwright/cli.config.json`: the Playwright CLI browser config (generated from `VIEWPORT`).
 
 ## Workflow stages and skills
 
@@ -63,24 +64,22 @@ Approval stops: a human approves the scenarios, the strategy, the verification s
 
 ## Browser
 
-- The workflow's browser is the Playwright CLI (`@playwright/cli`, installed by `npm ci` in `e2e/`), run through Bash. It uses the suite's own browser engine and needs no MCP server and no tool loading. Two scripts wrap it:
-  - `python3 scripts/qa_browser.py start` opens a session named `qa` at the suite's viewport (`VIEWPORT`), signed in as the standard user from `e2e/.auth/standard.json`, on `HOME_PATH`. That file is written by the `setup` project, and the script runs `setup` itself when the file is missing or expired. `--signed-out` starts at `BASE_URL` with no saved session, `--url` starts on another page, `--role` loads another saved role, and `stop` closes the session.
-  - `scripts/pwcli -s=qa <command>` runs one CLI command from the repository root. A failed command prints `### Error` and still exits 0, so read the output.
-- A target is a snapshot ref, a CSS selector, or a locator such as `"getByTestId('review-bill-btn')"`. `find` and `--raw eval` return small results, and `snapshot [target]` returns a page or a region. Each browser skill lists the commands it uses.
-- Live debugging of a failing test: `npx playwright test --debug=cli` pauses the test and prints a session name, `scripts/pwcli attach <session>` attaches to it, and `pause-at <file>:<line>` stops at the failing line with the live page open (see `qa-heal`).
-- Of the Playwright test agents, only the planner is used, customized for Jira analysis; it runs `qa-app-mapping`. The stock generator writes locators into specs and imports `@playwright/test`, and the stock healer edits expected values, widens matchers and adds `test.fixme()`. Both break the rules here, so their jobs are done inside `qa-generate-test` and `qa-heal` instead. Do not run `npx playwright init-agents` in this repository: it overwrites `.mcp.json` and the customized planner.
-- The `seed` project runs one setup-only test with no scenario ID or assertion. It is a session check, and it is excluded from code review and coverage.
+- The browser is the Playwright CLI that ships with the suite's Playwright: `npx playwright cli -s=qa <command>`, run from `e2e/`, through the shell. There is no Playwright MCP server. `.claude/skills/qa-browser/SKILL.md` is the shared guide; every browser stage reads it.
+- It reads `e2e/.playwright/cli.config.json` (headless Chromium, isolated in-memory profile, the suite's viewport `VIEWPORT`, generated by `scripts/qa_config.py --sync-cli`) and writes snapshots and screenshots to `.playwright-cli/` (ignored by git).
+- Start each check from the seed state: `open`, `state-load .auth/standard.json`, then `goto` `BASE_URL` + `HOME_PATH`. Between scenarios, reset with `localstorage-clear`, `sessionstorage-clear` and `state-load .auth/standard.json`. For a signed-out check, or a role other than the standard user (`STANDARD_USERNAME`), clear storage and sign in with a published test user. Exploration starts signed out.
+- Locators: `generate-locator <ref>` returns the recommended locator, and every action prints the Playwright code it ran.
+- Of the Playwright test agents, only the planner is used, customized for Jira analysis and driving the CLI. The stock generator writes locators into specs and imports `@playwright/test`, and the stock healer edits expected values, widens matchers and adds `test.fixme()`. Both break the rules here. Do not run `npx playwright init-agents` in this repository: it overwrites `.mcp.json` and the customized planner.
+- The `seed` project runs one setup-only test with no scenario ID or assertion. It proves the saved session opens `HOME_PATH`, and is excluded from code review and coverage.
 - Use Claude in Chrome only when the user asks for it. It runs in the user's own browser with their sign-ins.
 - The `browser-use` plugin is turned off in `.claude/settings.json`. Do not turn it back on for this workflow.
-- Start each check from the seed state. For the standard user (`STANDARD_USERNAME`), start the session once and, between scenarios, restore a copy of the `CLIENT_STATE_KEY` value saved right after the start (see `qa-verify`), or start again. For another role, start `--signed-out` and sign in through the login page with a published test user.
-- CI has no live browser step. Skills that use the browser skip the live step there and rely on traces and `error-context.md`.
+- In CI, only `qa-heal` opens a live browser (`qa-heal.yml` installs Chromium and runs the `setup` project first). The other skills skip the live step there and rely on traces and `error-context.md`.
 
 ## Token budget
 
 The stages hand off through the files in `doc/`, never through the chat, so a stage does not need the conversation before it.
 
 - Run each stage in a fresh session: `/clear`, then name the stage and the source (for example `qa-strategy SB-5`). In one long session, run `/compact` at each approval stop. Every skill reads its inputs from `doc/` and the code.
-- Keep browser output small: read values with one `--raw eval` or `run-code` instead of new full-page snapshots, use `find` before `snapshot`, snapshot a region with a root selector, filter `requests` to the app's own requests, and do not reopen the snapshot files that actions link to. The browser skills spell this out.
+- Keep browser output small: read values with one `eval --raw` instead of new full-page snapshots, snapshot a region or use `find`, filter `requests` to the app's requests, and do not reopen the snapshot files that actions link to. `qa-browser` spells this out.
 - Jira: pass `JIRA_SITE` as the `cloudId`, and set the `JIRA_TRANSITION_*` IDs in `qa-project.env` so a status move is one call.
 - Models: `qa-jira-ticket`, `qa-strategy` and `qa-coverage-gap` follow fixed rules and run on `sonnet` (set in their frontmatter). Scenario design, app mapping, verification, test generation, healing and code review use the session's model.
 - Documents: scenarios files link to the shared legend (`.claude/skills/qa-scenarios/legend.md`) instead of copying it, and the strategy keeps one decisions table instead of per-suite tables.
@@ -129,7 +128,7 @@ Folders:
 - `testData/`, `utils/`, `env/`: seeded values and messages, parsing helpers, and environment settings (`env/config.ts`).
 - `tests/features/<area>/`: specs. Titles carry the scenario ID and legend tag. Tags select suites.
 - `scripts/capture/`: probes used to find selectors and observed values.
-- `seed/seed.spec.ts`: a session check (project `seed`). It opens `HOME_PATH` from the saved session, to confirm that the saved sign-in works. `qa-framework-setup` runs it.
+- `seed/seed.spec.ts`: the seed check (project `seed`). It opens `HOME_PATH` from the saved session, the same start the CLI browser uses.
 
 ## Facts that affect test code
 

@@ -1,6 +1,6 @@
 ---
 name: qa-verify
-description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright CLI browser, and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
+description: Confirm the expected results of Verify scenarios against the live app under test with the Playwright CLI browser (npx playwright cli), and record exact evidence (text, URL, network requests, console errors, client state). Proposes Ready, a corrected expected result, Defect candidate, or a layer change for each scenario, then updates the scenarios file after the user approves. Works for the app-level scenarios or a Jira ticket's scenarios. Use after qa-strategy marks scenarios Explore first, before qa-generate-test, or when asked to verify, confirm or observe scenarios.
 ---
 
 # qa-verify
@@ -35,52 +35,37 @@ Group the selected scenarios by page, so each page is opened once for all its sc
 
 Use the Playwright CLI, through Bash. It runs the same browser engine as the test suite, so there are no browser tools to load. Two scripts wrap it:
 
-- `python3 scripts/qa_browser.py start` opens a browser session named `qa` at the suite's viewport (`VIEWPORT`), signed in as the standard user (`STANDARD_USERNAME`) from the saved session `e2e/.auth/standard.json`, on `HOME_PATH`. It prints one line when ready. If the saved session is missing or has expired, it signs in again by running the suite's `setup` project. `--url <path>` starts on another page, `--role <role>` loads another saved role, and `--signed-out` starts at `BASE_URL` with no saved session.
-- `scripts/pwcli -s=qa <command>` runs one CLI command in that session. A command that fails prints `### Error` and still exits 0, so read the output.
+Read `.claude/skills/qa-browser/SKILL.md` first. Use the Playwright CLI (`npx playwright cli -s=qa <command>`, run from `e2e/`). It is the suite's own Playwright, at the suite's viewport, and it starts from the same saved session as the tests.
 
-Close the session with `python3 scripts/qa_browser.py stop` when the stage is done.
+Open the browser once, before the first scenario: `open`, `state-load .auth/standard.json`, `goto` `BASE_URL` + `HOME_PATH`. If the session cannot load, run `npx playwright test --project=setup --retries=0` once; if that fails too, clear storage and sign in through the login page, and record it in the report.
 
-A target is a snapshot ref (`e15`), a CSS selector, or a Playwright locator in quotes, for example `"getByTestId('review-bill-btn')"`. Prefer the locator for an element that has a `data-testid`: it needs no snapshot.
+To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, use the reset in `qa-browser`: `localstorage-clear`, `sessionstorage-clear`, `state-load .auth/standard.json`, then `goto` the scenario's start page. For another role, clear storage (and `cookie-clear`) and sign in as that role through the login page.
 
-Call `python3 scripts/qa_browser.py start` once, before the first scenario. When `CLIENT_STATE_KEY` is set, save the seed state right after it: `scripts/pwcli -s=qa --raw eval "() => sessionStorage.setItem('qa-seed-backup', localStorage.getItem('<CLIENT_STATE_KEY>'))"`. To return the standard user (`STANDARD_USERNAME`) to the seed state between scenarios, restore it with `scripts/pwcli -s=qa --raw eval "() => localStorage.setItem('<CLIENT_STATE_KEY>', sessionStorage.getItem('qa-seed-backup'))"` and `goto` the scenario's start page. When there is no `CLIENT_STATE_KEY`, or after a scenario signed in as another role, run `python3 scripts/qa_browser.py start` again: it replaces the session and starts clean. For another role, use `--signed-out` and sign in as that role through the login page.
-
-If the CLI cannot start (`qa_browser.py` reports an error), stop and say so. Do not fall back to guessing expected results.
+If the browser cannot start at all, stop and say so. Do not fall back to guessing expected results.
 
 | Need | Command |
 |---|---|
-| Find elements and exact visible text | `find "<text>"` (matching nodes only) |
-| Page structure, roles, names, refs | `snapshot [target]` (the whole page, or the region under a ref or selector; `--depth <n>` limits it) |
-| Act on an element | `click <target>`, `fill <target> <text>`, `select <target> <value>`, `check`, `uncheck`, `press <key>` |
-| Wait for a result | `run-code "async page => { await page.getByText('<text>').waitFor(); }"`. Never a fixed time. |
-| Read values, counts, URL, client state | `--raw eval "<function>"`, which prints only the result |
-| Several steps in one call | `run-code "async page => { ...; return ...; }"`, which returns only what the code returns |
-| Requests the actions made | `requests`; filter to the app's own requests with `\| grep /api/`. `request <n>` shows one in full. |
-| JavaScript errors and warnings | `console warning` (or `console error`) |
-| A dialog | `dialog-dismiss` after recording its message. Never accept a destructive dialog. |
-| A locator for an element | `--raw generate-locator <ref>` |
-| Layout questions only | `screenshot [target]` |
+| Page structure, element refs, exact visible text | `snapshot`, or `find "<text>"` |
+| Act on an element | `click`, `fill`, `type`, `select`, `press` (a ref from the latest snapshot, or a `data-testid` selector) |
+| Wait for a result | Actions wait for the page to settle; for a specific text, `run-code` with `waitFor()`. Never a fixed time. |
+| Requests the action made | `requests --filter "<app API pattern>"` |
+| JavaScript errors and warnings | `console warning` |
+| Client state, test IDs, counts | `eval '<function>' --raw` |
+| A dialog that opens | Record its message from the action's output, then `dialog-dismiss`. Never accept a destructive dialog. |
+| Layout questions only | `screenshot` |
 
-Useful `--raw eval` functions:
+Useful `eval` functions:
 
-- Reset to the seed state: `() => { localStorage.clear(); sessionStorage.clear(); }`, then navigate to the login page and sign in again.
-- Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `() => Object.keys(JSON.parse(localStorage.getItem('<CLIENT_STATE_KEY>') || '{}'))`.
-- Count matches for a test ID: `() => document.querySelectorAll('[data-testid="<id>"]').length`.
+- Read the app state's top-level shape (when `CLIENT_STATE_KEY` is set): `'() => Object.keys(JSON.parse(localStorage.getItem("<CLIENT_STATE_KEY>") || "{}"))'`.
+- Count matches for a test ID: `'() => document.querySelectorAll("[data-testid=\"<id>\"]").length'`.
 
-### Keep tool output small
-
-Browser output is the largest cost of this skill. These rules cut it without losing evidence:
-
-- Read values with one `--raw eval` or `run-code` that returns only what the report needs (text, URL, counts, test IDs, the relevant state fields), instead of a new snapshot. Batch several reads, or several clicks on links that only navigate, into one `run-code`.
-- Use `find` before `snapshot`. When refs are needed, snapshot only the region: `snapshot "getByTestId('<page root test ID>')"`. Take a full-page snapshot once per new page.
-- Actions print a link to a snapshot file. Do not open it unless the next step needs its refs.
-- Filter `requests` to the app's own requests (for example `| grep /api/`). Leave out analytics and route prefetches.
-- Use `console error` unless warnings matter.
+Follow the "Keep output small" rules in `qa-browser`: one `eval --raw` for the values a report needs instead of a new full-page snapshot, region snapshots or `find` after the first full snapshot per page, filtered `requests`, and do not open the snapshot files that actions link to.
 
 ## Procedure
 
 For each page group:
 
-1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), restore the saved seed state as described under Browser. For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
+1. **Start from the seed state.** For the standard user (`STANDARD_USERNAME`), reset to the seed state as described under Browser. For another role, clear storage and sign in as that role through the login page. This matches how each test starts.
 2. **Run the scenario's steps** as written. Use the snapshot refs. Prefer elements that carry a `data-testid`.
 3. **Observe** right after the action:
    - Visible result: the exact text from a fresh snapshot, and where it appears.
@@ -100,7 +85,7 @@ For each page group:
 
 For a Jira source, the ticket's requirement wins over the app's behavior. A mismatch with the ticket is a `Defect candidate`, not a `Corrected`.
 
-5. **Close the browser** with `python3 scripts/qa_browser.py stop` when all groups are done.
+5. **Close the browser** with `close` when all groups are done.
 
 ## Report
 
@@ -110,7 +95,7 @@ Write `doc/<source>-verification-YYYY-MM-DD-HHMM.md` (new file per run):
 # <Source> - Verification Report
 - Generated: <date time>
 - Scenarios file: doc/<source>-test-scenarios.md
-- Browser: Playwright CLI (session started by `scripts/qa_browser.py` from the saved standard-user session)
+- Browser: Playwright CLI from the saved seed session, or sign-in through the login page, and why
 - Result: confirmed N, corrected N, defect candidates N, re-layer N, not observable N, skipped N
 
 ## Proposed changes
