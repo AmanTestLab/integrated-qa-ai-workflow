@@ -2,13 +2,15 @@ import { AppStateApi, APP_STATE_KEY } from './AppStateApi';
 
 type Account = { name: string; balance: number };
 type Notification = { id: string; title: string; isRead: boolean };
-type Transaction = { date: string; amount: number };
+type Transaction = { id: string; accountId: string; date: string; description: string; amount: number; type: string };
+type SendResult = { refId: string; amount: number; note: string; date: string };
 type BankState = {
   currentUsername?: string | null;
   users: Record<string, { profile: { firstName: string } }>;
   accounts: Record<string, Account[]>;
   notifications: Record<string, Notification[]>;
   transactions: Record<string, Transaction[]>;
+  lastSendResult: SendResult | null;
 };
 type BankStore = { state: BankState };
 
@@ -29,6 +31,15 @@ export class BankStateApi extends AppStateApi {
   async combinedBalance(username: string): Promise<number> {
     const total = (await this.accounts(username)).reduce((sum, account) => sum + account.balance, 0);
     return Math.round(total * 100) / 100;
+  }
+
+  async transactions(username: string): Promise<Transaction[]> {
+    return (await this.bankState()).transactions[username] ?? [];
+  }
+
+  // The result the app keeps of the last Send Money confirmation, or null before any send.
+  async lastSendResult(): Promise<SendResult | null> {
+    return (await this.bankState()).lastSendResult ?? null;
   }
 
   async unreadNotificationCount(username: string): Promise<number> {
