@@ -20,6 +20,7 @@
   },
   "license": "MIT",
   "devDependencies": {
+    "@playwright/cli": "^0.1.25",
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.6",
     "allure": "^3.33.0",

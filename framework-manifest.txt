@@ -11,11 +11,12 @@
 # whole folder.
 
 # Workflow: skills, agents, CI, tooling, instructions
-.agents/skills/
 .claude/agents/
 .claude/skills/
 .claude/settings.json
-.codex/
+.cursor/
+.opencode/
+opencode.json
 .github/workflows/
 .mcp.json
 scripts/

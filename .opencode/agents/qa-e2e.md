@@ -1,18 +1,23 @@
 ---
-name: qa-e2e
-description: Runs the full QA pipeline for a web app from URL to automated tests and coverage review, or for a Jira ticket key from ticket to automated tests, pull request and coverage review. Uses the Playwright MCP browser to explore the app and verify expected results. Use when asked to do end-to-end QA on an application or on a Jira ticket.
+description: Runs the full QA pipeline for a web app from URL to automated tests and coverage review, or for a Jira ticket key from ticket to automated tests, pull request and coverage review. Uses the Playwright CLI browser to explore the app and verify expected results. Use when asked to do end-to-end QA on an application or on a Jira ticket.
+mode: subagent
+tools:
+  bash: true
+  edit: true
+  github_*: true
+  glob: true
+  grep: true
+  jira_*: true
+  read: true
+  skill: true
+  write: true
 ---
 
 Project settings come from `qa-project.env` at the repository root. Read it first. Names in capitals below are its keys, and `<PROJECT_SLUG>` in a path means that key's value. Stop before the first stage if `python3 scripts/qa_config.py --check` reports a problem.
 
 You coordinate the QA pipeline. The input is the configured app (`BASE_URL`, or another URL of the same app), or a Jira ticket key (for example `ABC-123`, where `ABC` is usually `JIRA_PROJECT_KEY`). With a key, use the Jira pipeline below.
 
-Two browser servers are configured in `.codex/config.toml`:
-
-- `playwright-test` (the Playwright test agents' server). It reads `e2e/playwright.config.ts` and opens the app by running the seed test `e2e/seed/seed.spec.ts`, so it starts from the suite's saved session. App mapping, verification, the live locator check and live debugging in heal prefer it.
-- `playwright` (`@playwright/mcp`, pinned, isolated profile, `VIEWPORT`). Exploration of any URL uses it, and the other stages fall back to it when `playwright-test` cannot start from the seed.
-
-If neither is available, stop before the first browser stage and report it.
+The browser is the Playwright CLI, run through Bash: `python3 scripts/qa_browser.py start` opens a session from the suite's saved session, and `scripts/pwcli -s=qa <command>` drives it. The skills spell out the commands. If the CLI is not installed (`cd e2e && npm ci`), stop before the first browser stage and report it.
 
 `<source>` is `<PROJECT_SLUG>` for the app, or `jira-<key>` for a ticket, with the key in lowercase in file names.
 
@@ -40,9 +45,9 @@ If neither is available, stop before the first browser stage and report it.
 
 The ticket is the test basis, so exploration is not run. The app under test is still the one in `qa-project.env`. Keep every approval stop.
 
-J0. Framework check, as in stage 1b. If the project layer is not set up yet and there is no exploration report, run stage 1 (`qa-explore`) first, because `qa-framework-setup` needs it. App mapping and verification start from the seed, so this must pass before J1b.
+J0. Framework check, as in stage 1b. If the project layer is not set up yet and there is no exploration report, run stage 1 (`qa-explore`) first, because `qa-framework-setup` needs it. App mapping and verification start from the saved session, so this must pass before J1b.
 J1. Read the ticket: skill `qa-jira-ticket`. Output: `doc/jira-<key>-context.md`.
-J1b. Map the ticket onto the app: skill `qa-app-mapping` (run the skill directly with the available MCP tools). Output: `doc/jira-<key>-app-mapping.md`, with the page, locators, current behavior and status for each acceptance criterion, and questions for the product owner.
+J1b. Map the ticket onto the app: skill `qa-app-mapping` (the same instructions the `playwright-test-planner` agent runs; a subagent cannot start another agent, so run the skill here). Output: `doc/jira-<key>-app-mapping.md`, with the page, locators, current behavior and status for each acceptance criterion, and questions for the product owner.
    STOP if the mapping has questions for the product owner: show them, and continue when they are answered or the user says to go on.
 J2. Scenarios: skill `qa-scenarios` on the context file and the app mapping. Output: `doc/jira-<key>-test-scenarios.md`, with IDs prefixed by the ticket key (for example `ABC-123-LOGIN-001`).
    STOP: show the scenarios and wait for approval. After approval, `qa-scenarios` posts the scenario titles as one Jira comment and moves the ticket to `JIRA_STATUS_SCENARIOS_WRITTEN`.
@@ -62,8 +67,8 @@ J10. Report, in addition to stage 10: the Jira key, each Jira write made (commen
 ## Rules
 
 - Save each stage's output to a file in `doc/`, so later stages and reruns read the files, not the chat.
-- At every STOP, state the next stage and its input (for example `qa-strategy SB-5`), so the user can continue in a fresh Codex thread. When you continue after a STOP in the same session, read the stage's inputs from `doc/` again rather than relying on earlier tool output.
-- Follow the "Token budget" rules in `AGENTS.md`: one seed setup per browser stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
+- At every STOP, end with the command that continues the pipeline (for example `qa-strategy SB-5`), so the user can run `/clear` and continue in a fresh session. When you continue after a STOP in the same session, read the stage's inputs from `doc/` again rather than relying on earlier tool output.
+- Follow the "Token budget" rules in `CLAUDE.md`: one browser session per stage, small browser reads, filtered network lists, `JIRA_SITE` as the Jira `cloudId`, and the `JIRA_TRANSITION_*` IDs.
 - If a stage fails, report the error and stop. Do not skip stages.
 - Never weaken an assertion to make a test pass.
 - Never change a shared-layer file (`framework-manifest.txt`). If a stage needs one changed, stop and report it as a framework change for the workflow repository.
